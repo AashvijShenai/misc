@@ -17,8 +17,9 @@
 !tools/esp32c3_tester/**
 !tools/disk_refresh/**
 
-# Whitelist parametric source scripts, docs, and compressed .3mf deliverables in projects
+# Whitelist parametric source scripts, firmware, docs, and compressed .3mf deliverables in projects
 !projects/**/*.py
+!projects/**/*.ino
 !projects/**/*.md
 !projects/**/*.3mf
 !projects/**/*.step
