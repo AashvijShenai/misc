@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workshops — Sparks &amp; Strokes</title>
+  <meta name="description" content="Hands-on craft workshops at Sparks &amp; Strokes: custom sneaker painting, bike painting, Channapatna wooden toys, candle pouring, glass &amp; VanaShila terrariums, rug tufting, and heritage lamp patina.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-page="workshops">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/" aria-label="Sparks &amp; Strokes Home">
+        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="56" height="25">
+        <span class="brand-name" data-brand-name>Sparks &amp; Strokes</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="/">Collection</a>
+        <a class="nav-link" href="/workshops" aria-current="page">Workshops</a>
+        <a class="nav-link" href="/custom">Custom &amp; Bulk</a>
+        <a class="nav-link" href="/studio">Studio</a>
+        <a class="nav-link" href="/policies">Policies</a>
+      </nav>
+      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false">
+        <span>Bag</span>
+        <span class="bag-count" id="bag-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro reveal">
+      <div class="container page-intro-grid">
+        <div>
+          <p class="eyebrow">Hands-On Studio Sessions</p>
+          <h1>Tactile craft, taught in small cohorts.</h1>
+        </div>
+        <div>
+          <p class="intro-copy">
+            Unhurried, guided studio workshops across surface painting, heritage woodcraft, wax, glass &amp; VanaShila terrariums, textiles, and architectural lamp finishing.
+          </p>
+          <div class="intro-meta">
+            <span>7 Disciplines</span>
+            <span data-city-state>Bengaluru, Karnataka, India</span>
+            <span>₹3,000 – ₹15,000 / person range</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="catalog-section" aria-labelledby="workshops-index-heading">
+      <div class="container">
+        <h2 id="workshops-index-heading" class="sr-only">Workshop Index</h2>
+        <div class="filter-bar">
+          <div class="filter-tabs" id="workshop-filter-tabs" role="group" aria-label="Filter workshops by discipline"></div>
+          <span class="mono" id="workshops-count">7 disciplines</span>
+        </div>
+
+        <div class="workshops-grid reveal" id="workshops-mount" aria-live="polite">
+          <p class="mono" style="padding:2rem;background:var(--bg-surface);margin:0;">Loading workshops&hellip;</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-pad workshop-inquiry-band" id="workshop-interest" aria-labelledby="workshop-interest-heading">
+      <div class="container two-col-form">
+        <div>
+          <p class="eyebrow">Early List &amp; Private Sessions</p>
+          <h2 id="workshop-interest-heading">Get notified when dates open, or plan a private group.</h2>
+          <p class="intro-copy" style="margin-bottom:1.5rem;">
+            Cohort dates are announced in small waves so every bench gets focused guidance. Leave a note below and we will write back as soon as the next session is scheduled.
+          </p>
+          <dl class="spec-list">
+            <div class="spec-row">
+              <dt>Format</dt>
+              <dd>Guided small-group sessions in Bengaluru</dd>
+            </div>
+            <div class="spec-row">
+              <dt>Materials</dt>
+              <dd>Studio tools, pigments &amp; consumables provided</dd>
+            </div>
+            <div class="spec-row">
+              <dt>Private Groups</dt>
+              <dd>Available for teams, birthdays &amp; curated offsites</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="form-card">
+          <form id="workshop-form" novalidate>
+            <input type="text" name="website" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+            <div class="field">
+              <label for="ws-select">Workshop *</label>
+              <select id="ws-select" name="itemSlug" required>
+                <option value="">Select a workshop</option>
+              </select>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <label for="ws-name">Full Name *</label>
+                <input id="ws-name" name="name" type="text" required maxlength="100" autocomplete="name" placeholder="Your name">
+              </div>
+              <div class="field">
+                <label for="ws-email">Email *</label>
+                <input id="ws-email" name="email" type="email" required maxlength="160" autocomplete="email" placeholder="you@example.com">
+              </div>
+            </div>
+
+            <div class="field-grid" style="margin-top:1.15rem;">
+              <div class="field">
+                <label for="ws-format">Session Type</label>
+                <select id="ws-format" name="quantityTier">
+                  <option value="solo-upcoming">Individual · Upcoming Batch Alert</option>
+                  <option value="duo-2">2 People · Friends / Pair</option>
+                  <option value="private-3-6">Private Group (3–6 people)</option>
+                  <option value="team-7+">Team / Offsite (7+ people)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ws-budget">Per-Person Budget (Optional)</label>
+                <select id="ws-budget" name="budgetRange">
+                  <option value="">Flexible / share tiers</option>
+                  <option value="3000-5000">₹3,000 – ₹5,000 / person</option>
+                  <option value="5000-8000">₹5,000 – ₹8,000 / person</option>
+                  <option value="8000-12000">₹8,000 – ₹12,000 / person</option>
+                  <option value="12000-15000">₹12,000 – ₹15,000 / person</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:1.15rem;">
+              <label for="ws-phone">Mobile (India, Optional)</label>
+              <input id="ws-phone" name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="10-digit mobile">
+            </div>
+
+            <div class="field" style="margin-top:1.15rem;">
+              <label for="ws-notes">Notes or Preferred Weekends (Optional)</label>
+              <textarea id="ws-notes" name="brief" maxlength="1000" style="min-height:92px;" placeholder="Share preferred weekends, group size, or anything you'd love to paint or make."></textarea>
+            </div>
+
+            <div id="workshop-turnstile" class="turnstile-slot"></div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="ws-submit-btn">Register Interest</button>
+            <div id="ws-feedback" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <div id="bag-root"></div>
+
+  <script type="module" src="/js/workshops.js"></script>
+</body>
+</html>

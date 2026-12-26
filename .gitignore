@@ -31,6 +31,22 @@
 !POST_PROCESSING_GUIDE.md
 !.gitignore
 
+# Allow storefront website source under site/
+!site/
+!site/**
+
+# Never track storefront dependencies, build caches, or local secrets
+site/node_modules/
+site/node_modules/**
+site/.wrangler/
+site/.wrangler/**
+site/.dev.vars
+site/.dev.vars.*
+!site/.dev.vars.example
+site/.env
+site/.env.*
+site/public/assets/media/.DS_Store
+
 # Never track local virtualenvs, caches, editor backups, or uncompressed CAD/mesh binaries
 projects/musicBox/.venv/
 projects/musicBox/.venv/**

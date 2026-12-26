@@ -1,0 +1,112 @@
+[
+  {
+    "slug": "custom-sneaker-painting",
+    "number": "01",
+    "title": "Custom Sneaker Painting",
+    "discipline": "Surface & Footwear",
+    "filterGroup": "Surface & Finish",
+    "image": "/assets/workshops/sneaker-painting.webp",
+    "imageAlt": "White minimalist leather sneaker on a limestone studio workbench with hand-painted terracotta geometric accents, masking tape, and fine brushes",
+    "summary": "Prep, mask, layer flexible leather-grade acrylics, and matte-seal your own pair of sneakers with crisp geometric or illustrative artwork.",
+    "format": "Small-group studio session",
+    "materials": "Bring your pair · paints, brushes & matte finishers included",
+    "groupNote": "Solo cohorts & private groups",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "custom-bike-painting",
+    "number": "02",
+    "title": "Custom Bike Painting",
+    "discipline": "Automotive & Frame Craft",
+    "filterGroup": "Surface & Finish",
+    "image": "/assets/workshops/bike-painting.webp",
+    "imageAlt": "Minimalist steel bicycle frame mounted in a studio stand showing matte charcoal and brushed bronze hand-masked livery paintwork",
+    "summary": "Learn surface prep, precision stencil masking, custom livery layout, and durable clear-coat fundamentals on bicycle frames, tanks, or helmets.",
+    "format": "Guided multi-stage session",
+    "materials": "Masking systems, primers & studio paints included",
+    "groupNote": "Limited bench slots · custom commissions open",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "channapatna-wooden-toy-painting",
+    "number": "03",
+    "title": "Channapatna Wooden Toy Painting",
+    "discipline": "Heritage Woodcraft",
+    "filterGroup": "Surface & Finish",
+    "image": "/assets/workshops/channapatna-toys.webp",
+    "imageAlt": "Hand-turned Channapatna ivory-wood toy forms in raw wood and matte vermilion, ochre, and indigo pigments on cream linen",
+    "summary": "Hand-paint turned ivory-wood Channapatna blanks inspired by Karnataka’s lacquerware tradition, pairing heritage silhouettes with contemporary palettes.",
+    "format": "Relaxed studio session",
+    "materials": "Turned wooden blanks & pigments included",
+    "groupNote": "Solo cohorts, families & team offsites",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "candle-pouring",
+    "number": "04",
+    "title": "Candle Pouring",
+    "discipline": "Scent & Wax Vessel",
+    "filterGroup": "Botanical & Wax",
+    "image": "/assets/workshops/candle-pouring.webp",
+    "imageAlt": "Minimalist matte stoneware and fluted ceramic candle vessels with cotton wicks beside a brushed steel wax pouring pitcher and botanical oil bottle",
+    "summary": "Blend botanical fragrance notes, wick minimal architectural stoneware vessels, and hand-pour clean-burning natural wax candles from scratch.",
+    "format": "Small-group studio session",
+    "materials": "Architectural vessels, wax, wicks & fragrance oils included",
+    "groupNote": "Solo cohorts & private gifting groups",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "terrariums",
+    "number": "05",
+    "title": "Terrariums & Living Ruins",
+    "discipline": "Botanical Micro-Landscapes",
+    "filterGroup": "Botanical & Wax",
+    "image": "/assets/workshops/terrariums-vanashila.webp",
+    "imageAlt": "A clear cylindrical glass moss terrarium alongside a VanaShila weathered sandstone miniature archway ruin with living moss in a dark basalt water tray",
+    "summary": "Choose between classic layered glass ecosystems or Sparks & Strokes’ signature VanaShila capillary-wicked architectural stone ruins over a still basalt mirror pool.",
+    "options": [
+      {
+        "slug": "terrariums-glass",
+        "label": "Glass Botanical Terrarium",
+        "detail": "Layered drainage pebbles, activated charcoal, cushion moss & mini ferns in a clear glass vessel."
+      },
+      {
+        "slug": "terrariums-vanashila",
+        "label": "VanaShila Living Ruins",
+        "detail": "Pre-printed miniature sandstone ruins (Pushkarini Gate / Colosseum) with mineral wash, capillary wicks & live moss over a basalt Suiban water tray."
+      }
+    ],
+    "format": "Hands-on studio session · 2 tracks",
+    "materials": "Glass vessel or VanaShila ruin kit, moss, substrate & tools included",
+    "groupNote": "Solo cohorts & workspace workshops",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "rug-tufting",
+    "number": "06",
+    "title": "Rug Tufting",
+    "discipline": "Textile & Frame",
+    "filterGroup": "Textile",
+    "image": "/assets/workshops/rug-tufting.webp",
+    "imageAlt": "Wooden tabletop rug tufting frame with cream monk's cloth partially tufted in terracotta, oatmeal, and charcoal wool beside yarn cones",
+    "summary": "Transfer an original geometric motif onto stretched monk’s cloth, tuft with a cut-pile gun, and learn backing and bevel-carving fundamentals.",
+    "format": "Focused frame session",
+    "materials": "Tufting gun, frame, wool yarn palette & backing included",
+    "groupNote": "Small cohorts · private sessions available",
+    "status": "accepting_interest"
+  },
+  {
+    "slug": "heritage-lamp-patina",
+    "number": "07",
+    "title": "Heritage Lamp Patina & Assembly",
+    "discipline": "Architectural Finishing",
+    "filterGroup": "Surface & Finish",
+    "image": "/assets/workshops/heritage-lamp-patina.webp",
+    "imageAlt": "Miniature weathered sandstone architectural pagoda lantern glowing warmly on a dark walnut base beside burnt-umber wash and a dry-brush on a stone table",
+    "summary": "Start with our studio-printed Venera monument forms, master zero-sanding burnt-umber sandstone washes and cream dry-brushing, then assemble your illuminated desk lantern.",
+    "format": "Studio finishing & assembly session",
+    "materials": "Pre-printed monument kit, sandstone washes, matte sealer & warm 2200K LED included",
+    "groupNote": "Small cohorts · signature Sparks & Strokes workshop",
+    "status": "accepting_interest"
+  }
+]

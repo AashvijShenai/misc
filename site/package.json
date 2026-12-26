@@ -1,0 +1,17 @@
+{
+  "name": "studio-storefront",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Austere 3D-printed objects storefront on Cloudflare Workers + Static Assets + D1 + Razorpay",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply storefront-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply storefront-db --remote",
+    "test": "node scripts/test_worker.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

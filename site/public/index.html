@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sparks &amp; Strokes — Small-Batch Pieces &amp; Craft Workshops</title>
+  <meta name="description" content="Small-batch architectural 3D-printed pieces, custom commissions, and hands-on craft workshops by Sparks &amp; Strokes in Bengaluru.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-page="collection">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/" aria-label="Sparks &amp; Strokes Home">
+        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="56" height="25">
+        <span class="brand-name" data-brand-name>Sparks &amp; Strokes</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="/" aria-current="page">Collection</a>
+        <a class="nav-link" href="/workshops">Workshops</a>
+        <a class="nav-link" href="/custom">Custom &amp; Bulk</a>
+        <a class="nav-link" href="/studio">Studio</a>
+        <a class="nav-link" href="/policies">Policies</a>
+      </nav>
+      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false">
+        <span>Bag</span>
+        <span class="bag-count" id="bag-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro reveal">
+      <div class="container page-intro-grid">
+        <div>
+          <p class="eyebrow">Small-Batch Functional &amp; Architectural Prints</p>
+          <h1>Pieces printed in measured runs, finished by hand.</h1>
+        </div>
+        <div>
+          <p class="intro-copy" data-brand-tagline>
+            Small-batch architectural 3D-printed pieces and hands-on craft workshops in Bengaluru.
+          </p>
+          <div class="intro-meta">
+            <span>Made to order</span>
+            <span data-dispatch-sla>Dispatch: 4–7 business days</span>
+            <span data-shipping-summary>Pan-India shipping</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="studio-worlds reveal" aria-labelledby="worlds-heading">
+      <div class="container">
+        <div class="worlds-header">
+          <div>
+            <p class="eyebrow">Inside Sparks &amp; Strokes</p>
+            <h2 id="worlds-heading" style="margin:0;">Printed architecture, living stone, and hands-on craft.</h2>
+          </div>
+          <a class="workshop-action" href="/workshops">View all 7 workshops &rarr;</a>
+        </div>
+
+        <div class="worlds-grid">
+          <a class="world-tile" href="/workshops?w=heritage-lamp-patina">
+            <div class="world-media">
+              <img src="/assets/workshops/heritage-lamp-patina.webp" alt="Weathered sandstone architectural pagoda lantern glowing warmly on a dark walnut base" loading="eager">
+              <span class="world-badge">01 · Lighting</span>
+            </div>
+            <div class="world-body">
+              <h3>Heritage Lamp Patina</h3>
+              <p>Studio-printed Venera monuments finished with sandstone washes, dry-brushing, and warm 2200K lighting.</p>
+              <span class="world-link-cue">Explore workshop &rarr;</span>
+            </div>
+          </a>
+
+          <a class="world-tile" href="/workshops?w=terrariums">
+            <div class="world-media">
+              <img src="/assets/workshops/terrariums-vanashila.webp" alt="Clear glass moss terrarium alongside a VanaShila sandstone miniature archway ruin in a basalt water tray" loading="eager">
+              <span class="world-badge">02 · Botanical</span>
+            </div>
+            <div class="world-body">
+              <h3>Terrariums &amp; VanaShila</h3>
+              <p>Choose classic layered glass ecosystems or passive capillary moss ruins resting over a basalt water mirror.</p>
+              <span class="world-link-cue">Explore tracks &rarr;</span>
+            </div>
+          </a>
+
+          <a class="world-tile" href="/workshops?w=channapatna-wooden-toy-painting">
+            <div class="world-media">
+              <img src="/assets/workshops/channapatna-toys.webp" alt="Hand-turned Channapatna ivory-wood toy forms beside natural pigments and brushes on cream linen" loading="eager">
+              <span class="world-badge">03 · Craft</span>
+            </div>
+            <div class="world-body">
+              <h3>Surface &amp; Textile Craft</h3>
+              <p>Channapatna wooden toys, custom sneakers and bikes, candle pouring, and architectural rug tufting in Bengaluru.</p>
+              <span class="world-link-cue">See full index &rarr;</span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="catalog-section" aria-labelledby="collection-heading">
+      <div class="container">
+        <h2 id="collection-heading" class="sr-only">Collection</h2>
+
+        <div class="filter-bar" id="filter-bar" hidden>
+          <div class="filter-tabs" id="category-tabs" role="group" aria-label="Filter collection by category"></div>
+          <span class="mono" id="catalog-count"></span>
+        </div>
+
+        <div id="catalog-mount" aria-live="polite">
+          <div class="empty-gallery" id="catalog-loading">
+            <div>
+              <p class="eyebrow">Collection</p>
+              <h2>Loading studio collection&hellip;</h2>
+              <p>Fetching current piece availability and weekly print-queue slots.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="callout-strip" aria-labelledby="callout-heading">
+      <div class="container callout-grid">
+        <div>
+          <p class="eyebrow">Workshops &amp; Commissions</p>
+          <h2 id="callout-heading">Join a studio workshop, or commission a custom batch.</h2>
+          <p>
+            From sneaker and Channapatna toy painting to candle pouring, terrariums, and rug tufting — explore upcoming sessions or send a brief for custom prints and bulk runs of 10+.
+          </p>
+        </div>
+        <div class="callout-actions">
+          <a class="btn btn-primary" href="/workshops" id="cta-workshops">Explore Workshops</a>
+          <a class="btn btn-secondary" href="/custom?mode=custom" id="cta-custom-request">Custom &amp; Bulk</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <div id="bag-root"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Local development secrets (gitignored — NEVER commit real keys!)
+# Copy this file to .dev.vars and fill in your test keys for `npm run dev`.
+
+# Razorpay test credentials (from Razorpay Dashboard -> Settings -> API Keys -> Test Mode)
+RAZORPAY_KEY_ID=rzp_test_replace_me
+RAZORPAY_KEY_SECRET=replace_with_test_secret
+RAZORPAY_WEBHOOK_SECRET=replace_with_webhook_secret
+
+# Cloudflare Turnstile (use Cloudflare always-pass dummy secret locally: 1x0000000000000000000000000000000AA)
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Resend email alerts (optional locally — when unset, alerts log cleanly to console)
+RESEND_API_KEY=
+ALERT_EMAIL_TO=
+ALERT_EMAIL_FROM=

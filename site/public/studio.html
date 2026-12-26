@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Studio &amp; Care — Sparks &amp; Strokes</title>
+  <meta name="description" content="How Sparks &amp; Strokes pieces are engineered, finished, and cared for — alongside our hands-on craft workshops.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body data-page="studio">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/" aria-label="Sparks &amp; Strokes Home">
+        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="56" height="25">
+        <span class="brand-name" data-brand-name>Sparks &amp; Strokes</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="/">Collection</a>
+        <a class="nav-link" href="/workshops">Workshops</a>
+        <a class="nav-link" href="/custom">Custom &amp; Bulk</a>
+        <a class="nav-link" href="/studio" aria-current="page">Studio</a>
+        <a class="nav-link" href="/policies">Policies</a>
+      </nav>
+      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false">
+        <span>Bag</span>
+        <span class="bag-count" id="bag-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-intro">
+      <div class="container page-intro-grid">
+        <div>
+          <p class="eyebrow">Practice &amp; Materials</p>
+          <h1>Engineered for the printer, built for everyday rooms.</h1>
+        </div>
+        <div>
+          <p class="intro-copy">
+            Sparks &amp; Strokes brings together small-batch additive manufacturing and hands-on craft — from architectural printed pieces to tactile weekend workshops.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="container prose-layout">
+      <aside class="prose-nav" aria-label="On this page">
+        <a href="#process">Process</a>
+        <a href="#care">PLA Care Guide</a>
+        <a href="#faq">Questions</a>
+      </aside>
+
+      <div>
+        <article class="prose-block" id="process">
+          <p class="eyebrow">01 · Process</p>
+          <h2>Made to order, never overproduced.</h2>
+          <p>
+            Instead of stockpiling mass-molded plastic, we print in measured batches on calibrated desktop manufacturing hardware in <span data-city-state>Bengaluru, India</span>. Each piece is inspected for fit, assembled with mechanical joints or natural pairings like solid wood, slate, or brass, and carries our subtle recessed maker’s mark.
+          </p>
+          <p>
+            Because every object is produced layer by layer, faint micro-textures and subtle natural grain variations are intrinsic to the craft rather than flaws.
+          </p>
+        </article>
+
+        <article class="prose-block" id="care">
+          <p class="eyebrow">02 · Care</p>
+          <h2>Material &amp; care guidelines</h2>
+          <ul>
+            <li><strong>Indoor use &amp; heat:</strong> Our matte bio-polymer (PLA) objects are intended for indoor spaces. Avoid leaving pieces in direct afternoon window glare, parked cars, or near heaters above <strong>50 °C</strong>.</li>
+            <li><strong>Cleaning:</strong> Dust gently with a soft dry brush or microfiber cloth. If needed, use cool water and mild soap; never place in a dishwasher.</li>
+            <li><strong>Lighting pieces:</strong> Use only the supplied low-heat 5V USB / LED modules; never insert high-wattage incandescent or halogen bulbs.</li>
+          </ul>
+        </article>
+
+        <article class="prose-block" id="faq">
+          <p class="eyebrow">03 · FAQ</p>
+          <h2>Common questions</h2>
+
+          <details class="faq-item">
+            <summary>How long does dispatch take?</summary>
+            <p>Standard made-to-order pieces ship within <span data-dispatch-sla>4–7 business days</span>. Weekly print-queue slots are capped per object so we never accept orders we cannot dispatch on schedule.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Do you accept Cash on Delivery (COD)?</summary>
+            <p>Because each item is printed to order, we accept prepaid orders via UPI, cards, and netbanking through Razorpay.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Can I request a custom colorway, size, or corporate batch?</summary>
+            <p>Yes — visit the <a href="/custom" style="text-decoration:underline;">Custom &amp; Bulk</a> page to share a brief or reference link.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>What if a piece arrives damaged in transit?</summary>
+            <p>Every order is packed in cushioned multi-ply cartons. In the rare event of transit damage, share an unboxing photo or short video within 48 hours of delivery and we will print and ship a replacement at no charge.</p>
+          </details>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <div id="bag-root"></div>
+
+  <script type="module" src="/js/static-page.js"></script>
+</body>
+</html>
