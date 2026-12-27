@@ -47,22 +47,22 @@ PLATES = [
     {
         "plate_id": 1,
         "name": "P1_Warm_Ivory_Top_Deck_FaceDown",
-        "short_title": "Plate 1: Top Deck (Face-Down)",
-        "subtitle": "Warm Ivory PLA | 0.40 mm Halo Windows | Arachne | 0 Supports",
+        "short_title": "Plate 1: Solo Pebble Deck (Face-Down)",
+        "subtitle": "Warm Ivory PLA | 0.40 mm 8-Bit Halo | Maker Logo | 0 Supports",
         "auto_items": ["Top_Deck_FaceDown"],
     },
     {
         "plate_id": 2,
         "name": "P2_Dark_Walnut_Base_Plinth",
-        "short_title": "Plate 2: Base Plinth",
-        "subtitle": "Dark Walnut PLA | Hall + WS2812B + ESP32-C3 | 0 Supports",
+        "short_title": "Plate 2: Solo Pebble Plinth",
+        "subtitle": "Dark Walnut PLA | 8-Bit Ring + Hall + SYB-170 Bay | 0 Supports",
         "auto_items": ["Base_Plinth"],
     },
     {
         "plate_id": 3,
         "name": "P3_Optional_Printed_Test_Marbles",
-        "short_title": "Plate 3: Optional Test Marbles",
-        "subtitle": "Skip if using 22 mm steel balls | 0.12 mm Fine | 0 Supports",
+        "short_title": "Plate 3: Optional Test Sphere",
+        "subtitle": "Skip if using solid 22 mm steel ball | 0.12 mm Fine | 0 Supports",
         "auto_items": ["Optional_Test_Presence_Marbles"],
     },
 ]
@@ -70,9 +70,9 @@ PLATES = [
 
 def main() -> None:
     pack_bambu_3mf(
-        namespace_tag="marble_tray.v32",
-        title="Paired Long-Distance Presence Tray — Bambu Lab A1 Project",
-        subtitle="3 Plates (Ivory Top Deck + Walnut Plinth + Optional Test Spheres) | 0 Supports",
+        namespace_tag="marble_tray.v40",
+        title="Paired Presence Pebble (v4.0 Solo 8-Bit) — Bambu Lab A1 Project",
+        subtitle="3 Plates (122x114mm Ivory Deck + Walnut Plinth + Optional Test Sphere) | 0 Supports",
         filaments=FILAMENTS,
         part_specs=PART_SPECS,
         plate_defs=PLATES,

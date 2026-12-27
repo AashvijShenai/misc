@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
 """Parametric FreeCAD builder, printability auditor, Hall physics verifier & kinematic collision simulator
-for `marble_tray` (Iteration 3.0 — Commercial Gallery Edition).
+for `marble_tray` (Iteration 4.0 — Solo Pebble 8-Bit Edition).
 
-Key Architectural & Engineering Upgrades over v2.0:
-  1. Landscape Gallery Proportions (`184.0 x 108.0 x 22.0 mm`, R=24.0 mm stadium-pebble corners)
-     designed around off-the-shelf solid Dia 22.0 mm ferromagnetic steel / magnetic hematite spheres
-     (plus zero-rattle Dia 22.0 mm captive-core printable test spheres in `presence_marbles.stl`).
-  2. 3 Smooth Kinematic Thumb-Roll Saddle Tracks (`X = -50, 0, +50 mm`, `Y = +15.0 <-> -19.0 mm`):
-     - Roll forward over a gentle 2.20 mm saddle detent into the Front Active Nest to signal;
-       roll back into the Rear Home Nest to rest (never lose a sphere in the dark).
-     - Tactile conical channel pips (`*`, `**`, `***`) in front of Left, Center, and Right tracks.
-     - 1-Lipschitz 45.0-deg kinematic walls leave 0.25 mm south-pole air clearance so spheres
-       glide silently on smooth perimeter walls with zero topographic terracing.
-  3. Top-Face-Down Textured PEI Printing (`top_deck.stl`, 0 supports, 0 floating islands):
-     - Primary stone deck prints flat on `Z_bed = 0.00 mm` on Bambu Textured PEI for a matte
-       architectural travertine finish and a seamless, zero-bridge `0.60 mm` (3-layer) halo window.
-     - 12 radial optical sector vanes + interlocking walnut labyrinth dams eliminate cross-dimple
-       light bleed and keep multi-peer RGB color sectors razor-sharp.
-     - Unbroken 360-deg ivory top slab: the stadium USB-C bezel + thin 1.68 mm port bulkhead
-       live entirely inside the dark walnut `base_plinth` below the Z=10.0 mm waist seam.
-  4. Offset Flux-Nulling Hall Sensor Towers (`base_plinth.stl`, 0 supports):
-     - Offset Dia 6x3 mm bias magnet (`dy = -4.60 mm`) sits near the B_z nodal cone of the centered
-       SS49E (`|B_bias| ~ 310 G`, zero 3.3V ADC rail clipping!) while focusing strong upward flux
-       into the sphere (`+285 mV` for solid Dia 22 mm steel; `+64 mV` for Dia 16-in-22 mm test sphere).
-     - Captive 6-DoF ESP32-C3 SuperMini snap-cradle with `-Y` USB push-stop, top hold-down pads,
-       470 uF capacitor saddle, and deep-recessed M3 corner counterbores (`+1.65 mm` screw clearance).
+Key Architectural & Engineering Highlights (v4.0):
+  1. Compact Palm-Sized Squircle Pebble (`122.0 x 114.0 x 22.0 mm`, R=20.0 mm corners):
+     - Single centered kinematic thumb-roll saddle channel (`X = 0.0 mm`, `Y = +13.0 <-> -21.0 mm`,
+       `34.0 mm` stroke over a `2.20 mm` cosine detent) cradling one weighted `Dia 22.0 mm` (7/8")
+       solid ferromagnetic chrome steel / magnetic hematite sphere.
+     - Minimalist gallery stone face with zero channel pips and a centered `30.0 x 0.60 mm`
+       subtractive Maker's Mark (`tools/maker_mark.py`) on the top header (`Y = +40.0 mm`).
+  2. Standard 8-Bit WS2812B Halo Optics (`OD = 32.0 mm`, `ID = 18.0 mm`, LED pitch `R = 12.50 mm`):
+     - Top-Face-Down Textured PEI printing (`top_deck.stl`, `Supports = OFF`, 0 floating islands)
+       delivers a seamless `0.40 mm` (2-layer) cross-ply subsurface halo window (`R = 11.90..16.30 mm`)
+       directly hugging the active sphere rim.
+     - Raised `Z = 10.40 mm` NeoPixel seat (`8.35 mm` throw) + `8` `45-deg` V-notched shadowless
+       radial baffles + interlocking walnut labyrinth dam.
+  3. Offset Nodal Flux-Nulling Hall Tower (`base_plinth.stl`, `TOWER_OUTER_R = 8.40 mm`, 0 supports):
+     - Fits cleanly inside the `ID = 18.0 mm` 8-Bit LED ring (`0.60 mm` radial slip clearance) while
+       retaining the proven offset `Dia 6x3 mm` bias magnet (`dy = -3.92 mm`) + centered `SS49E`
+       nodal flux-nulling geometry (`+11.2 G` idle bias, `+241.5 mV` solid `Dia 22 mm` sphere swing).
+  4. Uncut SYB-170 Mini Breadboard Flank Bays + Captive ESP32-C3 SuperMini Rear Cradle:
+     - Twin flat `35.7 x 46.5 mm` bays (`Z = 2.20 mm` floor, `17.20 mm` jumper headroom inside
+       `top_deck`) drop in an uncut peeled `SYB-170` (`35 x 45 mm`) breadboard on either flank,
+       paired with a centered rear `ESP32-C3 SuperMini` cradle and walnut USB-C bezel.
 """
 
 import math
@@ -52,10 +50,10 @@ from maker_mark import apply_maker_mark
 NOZZLE_DIA = 0.40
 LINE_WIDTH = 0.42
 
-# Landscape Architectural Envelope (~1.70:1 Golden-Ratio Gallery Silhouette)
-TRAY_W = 184.00                    # X: -92.00 .. +92.00 mm
-TRAY_D = 108.00                    # Y: -54.00 .. +54.00 mm
-CORNER_RADIUS_XY = 18.00           # Sweeping G1 stadium-pebble corners
+# Compact Palm-Sized Squircle Pebble Envelope
+TRAY_W = 122.00                    # X: -61.00 .. +61.00 mm
+TRAY_D = 114.00                    # Y: -57.00 .. +57.00 mm
+CORNER_RADIUS_XY = 20.00           # Sweeping G1 stadium-pebble corners
 
 # Vertical Z Stackup (in assembled frame, Z=0.00 is plinth foot plane)
 PLINTH_WAIST_Z = 10.00             # Z = 10.00 mm unbroken 360-deg walnut/ivory horizon seam
@@ -65,38 +63,47 @@ DECK_TOP_Z = 22.00                 # Z = 22.00 mm top stone surface (`top_deck` 
 # Clearances & Wall Multiples of 0.42 mm Line Width
 FIT_CLEARANCE = 0.22               # Slip-fit radial clearance on perimeter rabbet & light labyrinth
 WALL_OUTER = 3.36                  # 8 perimeters @ 0.42 mm solid outer perimeter wall
-SEPTUM_WALL = 0.84                 # 2 perimeters @ 0.42 mm internal optical vanes & sensor septum
+SEPTUM_WALL = 0.84                 # 2 perimeters @ 0.42 mm internal optical vanes
 
-# Concentric Corner M3 Fastener Bosses (concentric at +/-76.0, +/-38.0 -> >8.7mm clear of WS2812B rings!)
-BOSS_POS = [(-76.0, -38.0), (76.0, -38.0), (-76.0, 38.0), (76.0, 38.0)]
+# Concentric Corner M3 Fastener Bosses (7.07 mm from R=20 corner arc centers at +/-41, +/-37)
+BOSS_POS = [(-46.0, -42.0), (46.0, -42.0), (-46.0, 42.0), (46.0, 42.0)]
 M3_CLEAR_R = 1.65                  # Dia 3.30 mm M3 free-pass clearance hole
 M3_CBORE_R = 3.20                  # Dia 6.40 mm socket-head counterbore (covered by Dia 10mm silicone feet)
-M3_TAP_R = 1.425                   # Dia 2.85 mm direct M3 thread-forming bore (8.8mm boss ready for heat-set insert)
+M3_TAP_R = 1.425                   # Dia 2.85 mm direct M3 thread-forming bore (ready for heat-set insert)
 
-# Spheres & 3 Kinematic Thumb-Roll Saddle Channels
-MARBLE_DIA = 22.00                 # Standard 7/8" (22.0 mm) solid chrome/stainless steel or hematite sphere
+# Single Centered Kinematic Thumb-Roll Saddle Channel
+MARBLE_DIA = 22.00                 # Standard 7/8" (22.0 mm) solid chrome steel or magnetic hematite sphere
 MARBLE_R = MARBLE_DIA / 2.0        # 11.00 mm
-CHANNEL_XS = [-50.00, 0.00, 50.00] # Generous 50.0 mm pitch (13.0 mm gap between 37mm NeoPixel rings!)
-Y_FRONT = -19.00                   # Front Active Nest Y (signals peers + subsurface halo)
-Y_REAR = 15.00                     # Rear Home Nest Y (rest/park position; 34.0 mm thumb-roll stroke)
+CHANNEL_XS = [0.00]                # Single centered presence track
+Y_FRONT = -21.00                   # Front Active Nest Y (signals peer + subsurface halo)
+Y_REAR = 13.00                     # Rear Home Nest Y (rest/park position; 34.0 mm thumb-roll stroke)
 NEST_DEPTH_BALL = 6.80             # Sphere bottom pole at Z = 15.20 mm (31% nestled; Z_c = 26.20 mm)
-SADDLE_LIFT_Z = 2.20               # Smooth cosine detent hump at Y_MID = -2.00 mm (prevents accidental roll)
-POLE_AIR_GAP = 0.18                # South-pole clearance above narrow 8.8 mm track floor (silent 45-deg rail contact)
+SADDLE_LIFT_Z = 2.20               # Smooth cosine detent hump at Y_MID = -4.00 mm (prevents accidental roll)
+POLE_AIR_GAP = 0.18                # South-pole clearance above narrow 8.75 mm track floor (silent 45-deg rails)
 
-# Subsurface Halo Optics & Standard 12-LED WS2812B Ring (OD=37.0mm, ID=23.0mm, LED pitch R=15.0mm)
+# Subsurface Halo Optics & Standard 8-Bit WS2812B Ring (OD=32.0mm, ID=18.0mm, LED pitch R=12.50mm)
+RING_OD = 32.00                    # Standard Robu.in 8-Bit WS2812 5050 ring outer diameter
+RING_ID = 18.00                    # Standard Robu.in 8-Bit WS2812 5050 ring inner cutout diameter
+RING_OUTER_R = RING_OD / 2.0       # 16.00 mm
+RING_INNER_R = RING_ID / 2.0       # 9.00 mm
 HALO_DIFFUSER_THICK = 0.40         # 2 cross-ply PEI-flat 0.20mm layers = ~6x brighter liquid glow, 0 pinholes!
-HALO_INNER_R = 12.10               # Tightly hugs Front Nest rim (r_rim=11.36mm) -> 360-deg visible around Dia 22mm sphere!
-HALO_OUTER_R = 17.90               # 5.80mm window dead-centered over R=15.00mm WS2812B LED circle
-WS2812_SHELF_Z = 10.40             # Raised NeoPixel seat (LED top at Z=13.25mm -> only 8.35mm throw to 0.40mm window!)
-NUM_HALO_VANES = 12                # 12 45-deg V-notched baffles: 0 spoke shadows at window, crisp 6+6 peer sectors below
+HALO_INNER_R = 11.90               # Tightly hugs Front Nest rim (r_rim=11.36mm; >=0.94mm solid cup wall at Z=21.6)
+HALO_OUTER_R = 16.30               # 4.40mm eclipse-like window right over 8-Bit LED circle + reflector
+WS2812_SHELF_Z = 10.40             # Raised NeoPixel seat (LED top at Z=13.25mm -> only 8.35mm throw to window!)
+NUM_HALO_VANES = 8                 # 8 45-deg V-notched baffles matching the 8-Bit WS2812 ring
 DIMPLE_FLOOR_THICK = 1.00          # 5 solid layers under Front Nest floor (Z = 13.95 .. 14.95 mm)
 
 # Offset Flux-Nulling Hall Tower Parameters (`SS49E` + `Dia 6x3 mm` Neodymium Magnet)
-TOWER_OUTER_R = 10.60              # Fits inside WS2812B ID=23.0mm (R=11.50mm) with 0.90 mm clearance
-MAG_POCKET_R = 3.08                # Dia 6.16 mm snug press-fit for Dia 6.0x3.0 mm magnet
-MAG_OFFSET_Y = -3.92               # Exact B_z nodal root (+9 G idle bias -> +242 mV solid sphere swing!)
+TOWER_OUTER_R = 8.40               # Fits inside 8-Bit WS2812 ID=18.0mm (R=9.00mm) with 0.60mm slip clearance!
+MAG_POCKET_R = 3.08                # Dia 6.16 mm snug press-fit for Dia 6.0x3.0 mm magnet (1.40mm wall at -Y!)
+MAG_OFFSET_Y = -3.92               # Exact B_z nodal root (+11.2 G idle bias -> +241.5 mV solid sphere swing!)
 MAG_BOT_Z = 8.95                   # Magnet spans Z = 8.95 .. 11.95 mm (safely below SS49E floor at Z = 12.05 mm)
-HALL_OFFSET_Y = 0.15               # SS49E centered at Y = -18.85 mm, Z_pocket = 12.05 .. 13.70 mm
+HALL_OFFSET_Y = 0.15               # SS49E centered at Y = Y_FRONT + 0.15 mm, Z_pocket = 12.05 .. 13.70 mm
+
+# Flanking Uncut SYB-170 Breadboard Bay Dimensions (`35.0 x 45.0 x 8.5 mm` peeled mini breadboard)
+BREADBOARD_BAY_X_IN = 18.50        # Clears R=18.10mm labyrinth groove with 0.40mm solid margin
+BREADBOARD_BAY_X_OUT = 54.50       # 36.00 mm wide bay (0.72mm solid wall to rabbet groove at X=55.22)
+BREADBOARD_BAY_Y_HALF = 24.00      # 48.00 mm long (`Y = -24.00 .. +24.00 mm`; 12.6mm clear of corner bosses!)
 
 
 def make_rounded_rect_wire(w, d, r_corner, z):
@@ -150,17 +157,12 @@ def saddle_ball_center_z(y):
     if y <= Y_FRONT or y >= Y_REAR:
         return z_nest_c
     u = (y - Y_FRONT) / (Y_REAR - Y_FRONT)
-    # Smooth C2-like cosine arch peaking at midpoint u = 0.5
     hump = SADDLE_LIFT_Z * 0.5 * (1.0 - math.cos(2.0 * math.pi * u))
     return z_nest_c + hump
 
 
 def make_kinematic_roll_channel_cutter(cx, pad_xy=0.0, pad_down_z=0.0):
-    """Builds a 100% <=45-deg self-supporting hourglass/figure-8 kinematic saddle track cutter.
-
-    When `pad_xy > 0` and `pad_down_z > 0`, returns an expanded protective solid shell around the
-    channel so internal light vaults never breach the sloped saddle walls!
-    """
+    """Builds a 100% <=45-deg self-supporting hourglass kinematic saddle track cutter."""
     z_top_cut = DECK_TOP_Z + 1.20
     c45 = (MARBLE_R + pad_xy) * math.sqrt(0.5)
 
@@ -169,13 +171,12 @@ def make_kinematic_roll_channel_cutter(cx, pad_xy=0.0, pad_down_z=0.0):
     z_fl_end = z_c_end - (MARBLE_R + POLE_AIR_GAP + pad_down_z)
     r_fl_end = max(1.20, c45 - ((z_c_end - c45) - z_fl_end))
     h_cone = z_top_cut - z_fl_end
-    r_top_end = r_fl_end + h_cone                   # Exact 45.000-deg slope: dr/dz = 1.0!
+    r_top_end = r_fl_end + h_cone
 
     cone_front = Part.makeCone(r_fl_end, r_top_end, h_cone, App.Vector(cx, Y_FRONT, z_fl_end))
     cone_rear = Part.makeCone(r_fl_end, r_top_end, h_cone, App.Vector(cx, Y_REAR, z_fl_end))
 
     # 2. Multi-station lofted trapezoidal 45-deg saddle prism between Y_FRONT and Y_REAR
-    #    Includes exact 3D normal-envelope width compensation `0.5 * R * sqrt(2 + (dz/dy)^2)`!
     n_stations = 32
     L_span = Y_REAR - Y_FRONT
     section_wires = []
@@ -205,20 +206,17 @@ def build_top_deck(print_orientation=False):
     """Builds `top_deck` (`Z_asm = 10.00 .. 22.00 mm`).
 
     When `print_orientation=True`, flips 180 deg around X (`Z_print = 22.00 - Z_asm`) so the flat
-    top stone deck sits directly on `Z_bed = 0.00 mm` (Textured PEI) with zero mid-air overhangs!
+    top stone deck sits directly on `Z_bed = 0.00 mm` (Textured PEI) with zero mid-air overhangs.
     """
     z0 = PLINTH_WAIST_Z   # 10.00 mm
     z1 = DECK_TOP_Z       # 22.00 mm
 
-    # 1. Outer Soft-Pebble Slab with <=45-deg G1-Tangent Top Shoulder (`Z = 18.40 .. 22.00 mm`):
-    #    Starts at 45.0 deg right on Z=22.00 (print bed Z_bed=0!) and eases smoothly to vertical,
-    #    giving a lush tactile pebble edge with ZERO >45-deg bed overhang and zero elephant's foot!
+    # 1. Outer Soft-Pebble Slab with <=45-deg G1-Tangent Top Shoulder (`Z = 18.46 .. 22.00 mm`)
     R_edge = 5.00
     ang_max = math.radians(45.0)
-    z_curve_h = R_edge * math.sin(ang_max)            # 3.5355 mm
-    max_top_inset = R_edge * (1.0 - math.cos(ang_max)) # 1.4645 mm
-
+    z_curve_h = R_edge * math.sin(ang_max)
     z_vert_top = z1 - z_curve_h
+
     bot_chamf = make_loft_prism([
         make_rounded_rect_wire(TRAY_W - 0.80, TRAY_D - 0.80, CORNER_RADIUS_XY - 0.40, z0),
         make_rounded_rect_wire(TRAY_W, TRAY_D, CORNER_RADIUS_XY, z0 + 0.40),
@@ -238,24 +236,13 @@ def build_top_deck(print_orientation=False):
     top_shoulder = make_loft_prism(arc_wires, ruled=True)
     deck = bot_chamf.fuse(mid_prism).fuse(top_shoulder)
 
-    # 2. Carve the 3 Kinematic Thumb-Roll Saddle Channels (`X = -50, 0, +50 mm`)
+    # 2. Carve Single Centered Kinematic Thumb-Roll Saddle Channel (`X = 0.0 mm`, no channel pips!)
     for cx in CHANNEL_XS:
         deck = deck.cut(make_kinematic_roll_channel_cutter(cx))
 
-    # 3. Carve Tactile 45-deg Conical Channel Pips (`*`, `**`, `***`) at `Y = -42.0 mm` (5.1mm clear of halo!)
-    pip_y = -42.00
-    pip_depth = 1.05
-    for idx, cx in enumerate(CHANNEL_XS):
-        count = idx + 1
-        spacing = 4.00
-        for k in range(count):
-            px = cx + (k - 0.5 * (count - 1)) * spacing
-            pip = Part.makeCone(0.25, 0.25 + (pip_depth + 0.40), pip_depth + 0.40, App.Vector(px, pip_y, z1 - pip_depth))
-            deck = deck.cut(pip)
-
-    # 4. Cut True Perimeter Rabbet Groove (`Z = 10.00 .. 12.25 mm`) — preserves full interior structural core!
+    # 3. Cut True Perimeter Rabbet Groove (`Z = 10.00 .. 12.25 mm`)
     rab_out_in = WALL_OUTER - FIT_CLEARANCE        # 3.14 mm from outer wall
-    rab_in_in = WALL_OUTER + 2.20 + FIT_CLEARANCE  # 5.78 mm from outer wall (leaves 2.2mm tongue slot)
+    rab_in_in = WALL_OUTER + 2.20 + FIT_CLEARANCE  # 5.78 mm from outer wall
     rabbet_groove = make_annular_rounded_ring(
         TRAY_W - 2.0 * rab_out_in, TRAY_D - 2.0 * rab_out_in, CORNER_RADIUS_XY - rab_out_in,
         TRAY_W - 2.0 * rab_in_in,  TRAY_D - 2.0 * rab_in_in,  CORNER_RADIUS_XY - rab_in_in,
@@ -263,24 +250,28 @@ def build_top_deck(print_orientation=False):
     )
     deck = deck.cut(rabbet_groove)
 
-    # 5. Cut 3 High-Output Annular Subsurface Halo Vaults (`0.40 mm` 2-layer PEI window) + 12 45-deg V-Arch Baffles
-    z_halo_ceil = z1 - HALO_DIFFUSER_THICK  # 21.60 mm
-    r_mid_led = 0.5 * (HALO_INNER_R + HALO_OUTER_R)  # 15.00 mm
-    half_span_r = 0.5 * (HALO_OUTER_R - HALO_INNER_R)  # 2.90 mm
+    # 4. Cut High-Output 8-Bit Annular Subsurface Halo Vault (`0.40 mm` 2-layer PEI window) + 8 V-Arch Baffles
+    z_halo_ceil = z1 - HALO_DIFFUSER_THICK           # 21.60 mm
+    r_mid_led = 0.5 * (HALO_INNER_R + HALO_OUTER_R)  # 14.10 mm
+    half_span_r = 0.5 * (HALO_OUTER_R - HALO_INNER_R)  # 2.20 mm
+    r_pcb_in = RING_INNER_R - 0.25                   # 8.75 mm
+    r_pcb_out = RING_OUTER_R + 0.35                  # 16.35 mm
+    r_lab_out = r_pcb_out + 1.75                     # 18.10 mm
+
     for cx in CHANNEL_XS:
         v_out = Part.makeCylinder(HALO_OUTER_R, z_halo_ceil - (z0 - 0.30), App.Vector(cx, Y_FRONT, z0 - 0.30))
         v_in = Part.makeCylinder(HALO_INNER_R, z_halo_ceil - (z0 - 0.60) + 0.20, App.Vector(cx, Y_FRONT, z0 - 0.60))
-        # Guard shell clipped strictly to `+Y` saddle corridor (`Y >= Y_FRONT + 2.50`) so front 260-deg halo is 100% unchoked!
+        # Guard shell clipped strictly to `+Y` saddle corridor (`Y >= Y_FRONT + 2.50`) so front 260-deg halo is unchoked
         full_guard = make_kinematic_roll_channel_cutter(cx, pad_xy=1.25, pad_down_z=1.25)
         corridor_clip = Part.makeBox(44.0, 48.0, 26.0, App.Vector(cx - 22.0, Y_FRONT + 2.50, 0.0))
         saddle_guard = full_guard.common(corridor_clip)
         annular_vault = v_out.cut(v_in).cut(saddle_guard)
 
-        # Subtract 12 radial baffles (`Z = 13.80 .. 21.20 mm`) with a 45-deg V-arch blending notch under R=15.0mm:
-        # Leaves a 3.30 mm shadow-free optical mixing gap behind the 0.40 mm window while growing at <=45 deg!
-        z_vane_bot = 13.80
-        z_vane_wall_top = z_halo_ceil - 0.40          # 21.20 mm at inner/outer cylinder walls
-        z_vane_arch_dip = z_vane_wall_top - half_span_r  # 18.30 mm at R = 15.00 mm (exact 45.0-deg slope!)
+        # 8 radial baffles (`Z = 16.70 .. 21.20 mm`) with 45-deg V-arch blending notch under R=14.10mm:
+        # Leaves a 2.60 mm shadow-free optical mixing gap behind the 0.40 mm window while growing at <=45 deg!
+        z_vane_bot = 16.70
+        z_vane_wall_top = z_halo_ceil - 0.40             # 21.20 mm
+        z_vane_arch_dip = z_vane_wall_top - half_span_r  # 19.00 mm (exact 45-deg slope!)
         vane_pts = [
             App.Vector(HALO_INNER_R - 0.35, -0.5 * SEPTUM_WALL, z_vane_bot),
             App.Vector(HALO_OUTER_R + 0.35, -0.5 * SEPTUM_WALL, z_vane_bot),
@@ -301,60 +292,53 @@ def build_top_deck(print_orientation=False):
 
         deck = deck.cut(annular_vault)
 
-        # Lower WS2812B PCB pocket (`R = 11.20..18.85`, `Z = 10.00..13.55`) + 45-deg reflector funnel into `R = 12.10..17.90`
-        # + `Z = 10.00..10.65` shelf counterface clearing raised `WS2812_SHELF_Z = 10.40 mm` seat!
-        shelf_rec = Part.makeCylinder(20.85, 0.85, App.Vector(cx, Y_FRONT, z0 - 0.20))
-        ring_cham = Part.makeCylinder(18.85, 3.75, App.Vector(cx, Y_FRONT, z0 - 0.20)).cut(
-            Part.makeCylinder(11.20, 4.20, App.Vector(cx, Y_FRONT, z0 - 0.40))
+        # Lower 8-Bit WS2812B PCB chamber (`R = 8.75..16.35`, `Z = 10.00..13.55`) + 45-deg self-supporting reflector
+        # funnel (`Z = 13.55..16.70` widening inner bore from `R=8.75` to `R=11.90` at exact 45-deg!)
+        shelf_rec = Part.makeCylinder(r_lab_out, 0.85, App.Vector(cx, Y_FRONT, z0 - 0.20))
+        ring_cham = Part.makeCylinder(r_pcb_out, 3.75, App.Vector(cx, Y_FRONT, z0 - 0.20)).cut(
+            Part.makeCylinder(r_pcb_in, 4.20, App.Vector(cx, Y_FRONT, z0 - 0.40))
         )
-        ring_funnel = Part.makeCone(18.85, HALO_OUTER_R, 0.95, App.Vector(cx, Y_FRONT, 13.55)).cut(
-            Part.makeCone(11.20, HALO_INNER_R, 0.95, App.Vector(cx, Y_FRONT, 13.55))
+        h_funnel = HALO_INNER_R - r_pcb_in  # 3.15 mm -> exact 45.0-deg inner reflector wall!
+        ring_funnel = Part.makeCone(r_pcb_out, HALO_OUTER_R, h_funnel, App.Vector(cx, Y_FRONT, 13.55)).cut(
+            Part.makeCone(r_pcb_in, HALO_INNER_R, h_funnel, App.Vector(cx, Y_FRONT, 13.55))
         )
+        # Protect `+Y` saddle wall from funnel cut too
+        ring_funnel = ring_funnel.cut(saddle_guard)
         deck = deck.cut(shelf_rec).cut(ring_cham).cut(ring_funnel)
 
-        # Interlocking optical labyrinth groove (`R = 18.85 .. 20.85 mm`, `Z = 10.00 .. 14.45 mm`)
-        lab_groove = Part.makeCylinder(20.85, 4.65, App.Vector(cx, Y_FRONT, z0 - 0.20)).cut(
-            Part.makeCylinder(18.85, 5.10, App.Vector(cx, Y_FRONT, z0 - 0.40))
+        # Interlocking optical labyrinth groove (`R = 16.35 .. 18.10 mm`, `Z = 10.00 .. 14.45 mm`)
+        lab_groove = Part.makeCylinder(r_lab_out, 4.65, App.Vector(cx, Y_FRONT, z0 - 0.20)).cut(
+            Part.makeCylinder(r_pcb_out, 5.10, App.Vector(cx, Y_FRONT, z0 - 0.40))
         )
         deck = deck.cut(lab_groove)
 
-        # Central underside sensor tower clearance pocket (`R = 10.95 mm`, `Z = 10.00 .. 13.95 mm`)
+        # Central underside sensor tower clearance pocket (`R = 8.75 mm`, `Z = 10.00 .. 13.95 mm`)
         sens_rec = Part.makeCylinder(TOWER_OUTER_R + 0.35, 13.95 - (z0 - 0.30), App.Vector(cx, Y_FRONT, z0 - 0.30))
         deck = deck.cut(sens_rec)
 
-    # 6. Breadboard-Ready Rear & Inter-Channel Electronics Vaults (`Supports = OFF` skyward pockets!):
-    #    - Full-width lower bay (`X = -48..+48, Y = +1.5..+46.5, Z = 10.00..13.85 mm` -> 11.65mm clear height)
-    #    - Deep jumper-wire headroom vaults (`Z = 10.00..19.40 mm` -> 17.20mm clear height above Z=2.20 plinth floor!)
-    #      in the Left/Right inter-channel bays (`X = +/-13.2..+/-36.8`) and Rear gallery (`Y = +28.0..+46.5`),
-    #      leaving >=2.20 mm solid opaque stone beneath the `0.40 mm` Center-Top Maker Logo!
-    elec_low = Part.Face(make_rounded_rect_wire(96.0, 45.0, 5.0, z0 - 0.30)).extrude(App.Vector(0, 0, 4.15))
-    elec_low.translate(App.Vector(0.0, 24.00, 0.0))
-    deck = deck.cut(elec_low)
-
+    # 5. Twin Uncut SYB-170 Flanking Breadboard Bays + Rear ESP32-C3 Headroom Vault (`Supports = OFF` skyward pockets!)
+    #    - Left & Right flanking bays (`X = +/-18.60 .. +/-54.30`, `Y = -23.25 .. +23.25`, `Z = 10.00 .. 19.40 mm`):
+    #      `35.70 x 46.50 mm` footprint with `17.20 mm` clear height above `Z = 2.20 mm` plinth floor!
+    #    - Rear ESP32-C3 vault (`X = -32.0 .. +32.0`, `Y = +27.50 .. +49.50`, `Z = 10.00 .. 19.40 mm`):
+    #      `17.20 mm` clear height over MCU header pins while keeping `2.00 mm` opaque stone beneath the `0.60 mm` logo!
+    bay_w = BREADBOARD_BAY_X_OUT - BREADBOARD_BAY_X_IN  # 35.70 mm
+    bay_d = 2.0 * BREADBOARD_BAY_Y_HALF                 # 46.50 mm
+    bay_cx = 0.5 * (BREADBOARD_BAY_X_IN + BREADBOARD_BAY_X_OUT)  # 36.45 mm
     for sgn in (-1.0, 1.0):
-        tall_side = Part.Face(make_rounded_rect_wire(23.6, 45.0, 2.5, z0 - 0.30)).extrude(App.Vector(0, 0, 9.70))
-        tall_side.translate(App.Vector(sgn * 25.0, 24.00, 0.0))
-        deck = deck.cut(tall_side)
+        side_vault = Part.Face(make_rounded_rect_wire(bay_w, bay_d, 1.2, z0 - 0.30)).extrude(App.Vector(0, 0, 9.70))
+        side_vault.translate(App.Vector(sgn * bay_cx, 0.0, 0.0))
+        deck = deck.cut(side_vault)
 
-    tall_rear = Part.Face(make_rounded_rect_wire(96.0, 18.5, 4.0, z0 - 0.30)).extrude(App.Vector(0, 0, 9.70))
-    tall_rear.translate(App.Vector(0.0, 37.25, 0.0))
-    deck = deck.cut(tall_rear)
+    rear_vault = Part.Face(make_rounded_rect_wire(64.0, 22.0, 4.0, z0 - 0.30)).extrude(App.Vector(0, 0, 9.70))
+    rear_vault.translate(App.Vector(0.0, 38.50, 0.0))
+    deck = deck.cut(rear_vault)
 
-    # Wire routing channels (`Z = 10.00 .. 13.85 mm`) from raised WS2812B rings & Hall towers into Rear Vault
-    for cx in CHANNEL_XS:
-        wt = Part.makeBox(8.0, 26.0, 4.15, App.Vector(cx - 4.0, Y_FRONT + 9.5, z0 - 0.30))
-        deck = deck.cut(wt)
-    bus = Part.makeBox(108.0, 7.0, 4.15, App.Vector(-54.0, 4.0, z0 - 0.30))
-    deck = deck.cut(bus)
+    # Wire routing tunnels (`Z = 10.00 .. 13.85 mm`) linking the 8-Bit ring & Hall tower to both side bays and rear MCU
+    wt_center = Part.makeBox(8.0, 38.0, 4.15, App.Vector(-4.0, Y_FRONT + 8.5, z0 - 0.30))
+    wt_cross = Part.makeBox(46.0, 8.0, 4.15, App.Vector(-23.0, 22.5, z0 - 0.30))
+    deck = deck.cut(wt_center).cut(wt_cross)
 
-    # 7. Two Top Hold-Down Standoff Pads that gently capture the ESP32-C3 PCB edges (`Z_pad_bot = 5.55 mm`?
-    #    Wait: keep pads flush at `Z = 10.00 mm` or short pins inside plinth? Keeping `top_deck` strictly inside
-    #    `Z = 10.00 .. 22.00 mm` guarantees `Z_print <= 12.00 mm` flat top rim! So we put the PCB snap-tabs
-    #    on `base_plinth` and let `top_deck`'s `Z = 10.00 mm` bulkhead roof prevent any upward lift!).
-
-    # 8. Four Concentric Corner M3 Blind Tap / Heat-Set Bosses at `(+/-68.0, +/-30.0)`
-    #    Solid deck material already fills `( +/-68, +/-30 )` all the way from `Z = 10.00` to `Z = 22.00 mm`!
-    #    Cut a `0.25 mm` relief counterface over `base_plinth` boss top (`Z = 10.00 .. 10.25`) + `Dia 2.85 mm` M3 bore (`Z = 10.00 .. 19.20 mm`).
+    # 6. Four Concentric Corner M3 Blind Tap / Heat-Set Bosses at `(+/-46.0, +/-42.0)`
     for bx, by in BOSS_POS:
         relief = Part.makeCylinder(5.40, 0.45, App.Vector(bx, by, z0 - 0.20))
         tap = Part.makeCylinder(M3_TAP_R, 9.40, App.Vector(bx, by, z0 - 0.20))
@@ -363,27 +347,26 @@ def build_top_deck(print_orientation=False):
 
     deck = deck.removeSplitter()
 
-    # 9. Apply Mandatory Maker's Mark (`subtractive`, `30.0 mm` wide x `0.60 mm` deep = 3 PEI layers)
-    #    Explicit `origin=(0.0, 39.80, DECK_TOP_Z)` bypasses OpenCASCADE's cached cutter BoundBox.ZMax!
+    # 7. Apply Mandatory Maker's Mark (`subtractive`, `30.0 mm` wide x `0.60 mm` deep = 3 PEI layers)
+    #    Centered cleanly on the top stone header above the single track (`Y = +40.00 mm`)!
     deck = apply_maker_mark(
         deck,
         mode="subtractive",
         width_mm=30.0,
         depth_mm=0.60,
-        origin=(0.0, 39.80, DECK_TOP_Z),
+        origin=(0.0, 40.00, DECK_TOP_Z),
         normal=(0.0, 0.0, 1.0),
         up_dir=(0.0, 1.0, 0.0),
     )
 
     if print_orientation:
-        # Flip 180 deg around X-axis so `Z_asm = 22.00 mm` sits dead-flat on `Z_bed = 0.00 mm`!
         deck.rotate(App.Vector(0, 0, 0), App.Vector(1, 0, 0), 180.0)
         deck.translate(App.Vector(0.0, 0.0, DECK_TOP_Z))
     return deck
 
 
 def build_base_plinth():
-    """Builds dark walnut `base_plinth` (`Z = 0.00 .. 13.70 mm`, prints right-side-up on `Z_bed = 0.00`, 0 supports)."""
+    """Builds dark walnut `base_plinth` (`Z = 0.00 .. 14.15 mm`, prints flat on `Z_bed = 0.00`, 0 supports)."""
     max_inset = 2.80
     c_bed = 0.45
 
@@ -422,7 +405,7 @@ def build_base_plinth():
     )
     plinth = plinth.fuse(tongue)
 
-    # Hollow interior pan down to `Z = 2.20 mm` (preserving 5.56 mm outer structural wall & rear USB bulkhead)
+    # Hollow interior pan down to `Z = 2.20 mm` (clean flat floor across both flanking breadboard bays!)
     pan_in = rab_t_in
     pan_cut = Part.Face(
         make_rounded_rect_wire(TRAY_W - 2.0 * pan_in, TRAY_D - 2.0 * pan_in, CORNER_RADIUS_XY - pan_in, 2.20)
@@ -435,46 +418,42 @@ def build_base_plinth():
         plinth = plinth.fuse(pil)
     for bx, by in BOSS_POS:
         thru = Part.makeCylinder(M3_CLEAR_R, 14.0, App.Vector(bx, by, -0.5))
-        cb_cyl = Part.makeCylinder(M3_CBORE_R, 4.30, App.Vector(bx, by, -0.1))  # Z = 0 .. 4.20 mm
-        cb_cone = Part.makeCone(M3_CBORE_R, M3_CLEAR_R, M3_CBORE_R - M3_CLEAR_R, App.Vector(bx, by, 4.20))  # 45-deg!
+        cb_cyl = Part.makeCylinder(M3_CBORE_R, 4.30, App.Vector(bx, by, -0.1))
+        cb_cone = Part.makeCone(M3_CBORE_R, M3_CLEAR_R, M3_CBORE_R - M3_CLEAR_R, App.Vector(bx, by, 4.20))
         plinth = plinth.cut(thru.fuse(cb_cyl).fuse(cb_cone))
 
-    # 4. Three Raised WS2812B Ring Cradles (`Z = 10.40 mm`), Interlocking Light Dams & Offset Hall Towers
+    # 4. Single Centered Raised 8-Bit WS2812B Cradle (`Z = 10.40 mm`), Light Dam & Offset Hall Tower (`R = 8.40 mm`)
+    r_dam_in = RING_OUTER_R + 0.60   # 16.60 mm (0.60 mm radial clearance around OD=32.0mm ring)
+    r_dam_out = r_dam_in + 1.26      # 17.86 mm (3 walls @ 0.42mm; fits `R=18.10mm` groove with 0.24mm clearance)
     for cx in CHANNEL_XS:
-        # Raised NeoPixel seat at `Z = 10.40 mm` (`WS2812B` sits at `Z = 10.45 .. 13.25 mm`, only 8.35 mm below window!)
-        shelf = Part.makeCylinder(20.60, WS2812_SHELF_Z - 2.00, App.Vector(cx, Y_FRONT, 2.00))
-        # Interlocking optical labyrinth dam (`R = 19.10 .. 20.60 mm`, rises to `Z = 14.15 mm` into `top_deck` groove!)
-        dam = Part.makeCylinder(20.60, 14.15 - WS2812_SHELF_Z, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z)).cut(
-            Part.makeCylinder(19.10, 5.00, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z - 0.20))
+        shelf = Part.makeCylinder(r_dam_out, WS2812_SHELF_Z - 2.00, App.Vector(cx, Y_FRONT, 2.00))
+        dam = Part.makeCylinder(r_dam_out, 14.15 - WS2812_SHELF_Z, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z)).cut(
+            Part.makeCylinder(r_dam_in, 5.00, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z - 0.20))
         )
-        # Rear wire exit slot in dam (`+Y` only, facing hidden wire channel — zero side bleed between dimples!)
-        dam = dam.cut(Part.makeBox(6.80, 6.00, 5.00, App.Vector(cx - 3.40, Y_FRONT + 16.50, WS2812_SHELF_Z - 0.30)))
+        # Rear wire exit slot in dam (`+Y` facing central wire tunnel)
+        dam = dam.cut(Part.makeBox(6.80, 6.00, 5.00, App.Vector(cx - 3.40, Y_FRONT + 14.00, WS2812_SHELF_Z - 0.30)))
 
-        # Central Sensor & Offset-Magnet Tower (`R = 10.60 mm`, `Z = 2.00 .. 13.70 mm`)
+        # Central Sensor & Offset-Magnet Tower (`R = 8.40 mm`, fits inside 8-Bit ID=18.0mm!)
         tower = Part.makeCylinder(TOWER_OUTER_R, 13.70 - 2.00, App.Vector(cx, Y_FRONT, 2.00))
 
-        # Pocket A: Offset Dia 6x3 mm Bias Magnet Pocket (`Y = Y_FRONT - 4.60`, `Z = 9.60 .. 13.80 mm`)
+        # Pocket A: Offset Dia 6x3 mm Bias Magnet (`Y = Y_FRONT - 3.92 mm`, `Z = 8.95 .. 11.95 mm`)
         mag_pocket = Part.makeCylinder(MAG_POCKET_R, 13.90 - MAG_BOT_Z, App.Vector(cx, Y_FRONT + MAG_OFFSET_Y, MAG_BOT_Z))
-        # Pocket B: Centered SS49E Horizontal Seat (`Y = Y_FRONT + 0.35`, `4.80 x 3.60 mm`, `Z = 11.95 .. 13.80 mm`)
-        # Note: Magnet pocket ends at Y = -23.60 + 3.08 = -20.52; SS49E starts at Y = -18.65 - 1.80 = -20.45 ->
-        # shift SS49E +0.45 -> Y_hall = Y_FRONT + 0.75 (-18.25 -> Y = -20.05..-16.45) = 0.47mm..0.84mm solid septum!
+        # Pocket B: Centered SS49E Horizontal Seat (`4.80 x 3.35 mm`, `Z = 12.05 .. 13.70 mm`)
         y_hall_c = Y_FRONT + HALL_OFFSET_Y
         ss49_pocket = Part.makeBox(4.80, 3.35, 2.00, App.Vector(cx - 2.40, y_hall_c - 1.675, 12.05))
         lead_slot = Part.makeBox(3.80, 7.50, 9.80, App.Vector(cx - 1.90, y_hall_c + 1.20, 4.20))
+        under_ring_wire_ch = Part.makeBox(4.40, 18.50, 2.50, App.Vector(cx - 2.20, y_hall_c + 1.20, WS2812_SHELF_Z - 2.20))
 
-        under_ring_wire_ch = Part.makeBox(4.40, 21.00, 2.50, App.Vector(cx - 2.20, y_hall_c + 1.20, WS2812_SHELF_Z - 2.20))
         sub_assy = shelf.fuse(dam).fuse(tower).cut(mag_pocket).cut(ss49_pocket).cut(lead_slot).cut(under_ring_wire_ch)
         plinth = plinth.fuse(sub_assy)
 
-    # 5. Rear Stadium USB-C Bezel (100% inside Walnut Plinth!) & 6-DoF ESP32-C3 Cradle + 470 uF Cap Clip
-    #    Outer overmold pocket (`X = -6.8..+6.8, Y = +50.20..+54.5, Z = 3.00..12.50 mm` — opens to top of plinth!)
-    y_back = TRAY_D / 2.0  # +54.00 mm
+    # 5. Rear Stadium USB-C Bezel (100% inside Walnut Plinth) & Captive ESP32-C3 SuperMini Cradle
+    y_back = TRAY_D / 2.0  # +57.00 mm
     usb_bezel = Part.makeBox(13.60, 5.00, 9.80, App.Vector(-6.80, y_back - 3.80, 3.00))
-    # Reinforce inner USB bulkhead (`Y = +48.52 .. +50.20 mm`, `X = -11 .. +11`, `Z = 2.00 .. 10.00 mm`)
     usb_bulkhead = Part.makeBox(22.00, 1.68, PLINTH_WAIST_Z - 2.00, App.Vector(-11.00, y_back - 3.80 - 1.68, 2.00))
     plinth = plinth.fuse(usb_bulkhead).cut(usb_bezel)
 
-    # Inner USB-C receptacle pass-through (`10.0 mm` wide, `Z = 4.70..8.80` + 45-deg self-supporting V-top to Z=10.0)
+    # Inner USB-C receptacle pass-through (`10.0 mm` wide, `Z = 4.70..8.70` + 45-deg self-supporting V-top)
     usb_pts = [
         App.Vector(-5.00, y_back - 3.50, 4.70),
         App.Vector( 5.00, y_back - 3.50, 4.70),
@@ -487,46 +466,33 @@ def build_base_plinth():
     usb_aperture = Part.Face(Part.makePolygon(usb_pts)).extrude(App.Vector(0, -3.00, 0))
     plinth = plinth.cut(usb_aperture)
 
-    # Precision Stepped ESP32-C3 SuperMini Cradle (`18.00 x 22.52 mm` PCB seated at `Z = 3.60 .. 5.20 mm`):
-    #   - Bottom support ledges (`X = +/-7.60..9.20, Z = 2.00..3.60`) + side guide walls (`X = +/-9.20..10.88, Z = 2.00..6.20`)
-    #   - Rigid `-Y` front push-stop wall at `Y = +25.60 mm` (`Z = 2.00..5.50 mm`, notched at center for Wi-Fi antenna clearance!)
-    y_pcb_rear = y_back - 3.80 - 1.68  # +48.52 mm
-    y_pcb_front = y_pcb_rear - 22.92   # +25.60 mm (0.40 mm length clearance for 22.52 mm SuperMini)
+    # Precision Stepped ESP32-C3 SuperMini Cradle (`18.00 x 22.52 mm` PCB seated at `Z = 3.60 .. 5.20 mm`)
+    y_pcb_rear = y_back - 3.80 - 1.68  # +51.52 mm
+    y_pcb_front = y_pcb_rear - 22.92   # +28.60 mm
     for sgn in (-1.0, 1.0):
         ledge = Part.makeBox(1.60, 22.92, 1.60, App.Vector(sgn * 8.40 - 0.80, y_pcb_front, 2.00))
         wall = Part.makeBox(1.68, 22.92, 4.20, App.Vector(sgn * (9.20 + 0.84) - 0.84, y_pcb_front, 2.00))
         stop = Part.makeBox(3.60, 1.80, 3.50, App.Vector(sgn * 8.20 - 1.80, y_pcb_front - 1.80, 2.00))
         plinth = plinth.fuse(ledge).fuse(wall).fuse(stop)
 
-    # Note: Left (`X = -47.5..-11.5`) & Right (`X = +11.5..+47.5`) rear floor bays (`Y = +1.5..+48.0`)
-    # are kept 100% flat at `Z = 2.20 mm` to accept uncut/cut mini breadboards + jumper wires!
-
     return plinth.removeSplitter()
 
 
 def build_marble_hemisphere_pair():
-    """Builds zero-rattle Dia 22.00 mm printable test-sphere hemisphere + sleeve around a Dia 16.00 mm steel ball.
-
-    Eliminates the v2.0 0.051 mm phantom wall and 2.70 mm nut-pocket rattle:
-      - Snug `R = 8.12 mm` lower socket + 45-deg self-supporting upper conical vault (`0` internal supports!).
-      - Sturdy `0.68 mm` inner wall (`R = 8.12 .. 8.80 mm`) and `0.84 mm` alignment sleeve (`R = 8.95 .. 9.79 mm`).
-    """
+    """Builds zero-rattle Dia 22.00 mm printable test-sphere hemisphere + sleeve around a Dia 16.00 mm steel ball."""
     sph_f = Part.makeSphere(MARBLE_R, App.Vector(0, 0, 0)).common(
         Part.makeBox(26.0, 26.0, 14.0, App.Vector(-13.0, -13.0, 0.0))
     )
-    # Self-supporting core cavity for Dia 16.00 mm (R = 8.00 mm) bearing ball (`R = 8.12 mm` + 45-deg peak cone)
-    z_split = 8.12 * math.sqrt(0.5)  # 5.74 mm where sphere tangent reaches 45 deg
+    z_split = 8.12 * math.sqrt(0.5)
     core_low = Part.makeSphere(8.12, App.Vector(0, 0, 0)).common(
         Part.makeBox(20.0, 20.0, z_split, App.Vector(-10.0, -10.0, 0.0))
     )
     core_cone = Part.makeCone(z_split, 0.80, z_split - 0.80, App.Vector(0, 0, z_split))
     core_cavity = core_low.fuse(core_cone)
 
-    # Alignment sleeve (`OD = 19.50 mm / R = 9.75`, `ID = 17.90 mm / R = 8.95`, height = `2.30 mm`)
     sleeve = Part.makeCylinder(9.75, 2.30, App.Vector(0, 0, 0.0)).cut(
         Part.makeCylinder(8.95, 3.00, App.Vector(0, 0, -0.2))
     )
-    # Self-supporting 45-deg roofed hemisphere groove (`R = 8.82 .. 9.88 mm`, `Z = 0 .. 1.25 mm` + 45-deg taper to `Z = 2.31 mm`!)
     g_cyl = Part.makeCylinder(9.88, 1.30, App.Vector(0, 0, -0.05))
     g_cone = Part.makeCone(9.88, 8.82, 9.88 - 8.82, App.Vector(0, 0, 1.25))
     groove = g_cyl.fuse(g_cone).cut(Part.makeCylinder(8.82, 3.00, App.Vector(0, 0, -0.20)))
@@ -535,19 +501,15 @@ def build_marble_hemisphere_pair():
 
 
 def build_marbles_plate():
+    """Exports 1 complete test sphere (2 hemispheres + 1 alignment sleeve) for Solo Pebble."""
     hemi_proto, sleeve_proto = build_marble_hemisphere_pair()
-    solids = []
-    for i in range(6):
-        col = i % 3
-        row = i // 3
-        h = hemi_proto.copy()
-        h.translate(App.Vector((col - 1) * 25.0, row * 25.0 - 12.0, 0.0))
-        solids.append(h)
-    for j in range(3):
-        s = sleeve_proto.copy()
-        s.translate(App.Vector((j - 1) * 23.0, 36.0, 0.0))
-        solids.append(s)
-    return solids
+    h1 = hemi_proto.copy()
+    h1.translate(App.Vector(-13.5, 0.0, 0.0))
+    h2 = hemi_proto.copy()
+    h2.translate(App.Vector(13.5, 0.0, 0.0))
+    s1 = sleeve_proto.copy()
+    s1.translate(App.Vector(0.0, 24.0, 0.0))
+    return [h1, h2, s1]
 
 
 def make_channel_sphere(cx, t_norm, clearance_eps=0.06):
@@ -564,11 +526,9 @@ def audit_print_overhangs_and_islands(shape, name, max_bridge_span_mm=9.5, min_b
     print(f"  [Print Audit: {name}] Bed contact area at Z=0: {bed_area:.1f} mm^2 ({len(bed_faces)} face(s))")
     assert bed_area >= min_bed_area_mm2, f"{name} has insufficient Z=0 bed adhesion ({bed_area:.1f} mm^2)!"
 
-    # Verify zero disconnected mid-air solid islands: every solid must rest on Z=0
     floating_solids = [i for i, s in enumerate(shape.Solids) if s.BoundBox.ZMin > 0.02]
     assert len(floating_solids) == 0, f"{name} has floating mid-air solids: {floating_solids}"
 
-    # Verify every structural overhang (>46.5 deg from vertical above Z=0.85mm surface deboss zone) has short span
     bad_spans = []
     max_seen_span = 0.0
     for idx, f in enumerate(shape.Faces):
@@ -592,7 +552,7 @@ def audit_print_overhangs_and_islands(shape, name, max_bridge_span_mm=9.5, min_b
 
 
 def verify_hall_magnetostatics():
-    """Verifies 3D Kelvin-inversion Hall sensor bias & return mV for v3.0 offset flux-nulling tower."""
+    """Verifies 3D Kelvin-inversion Hall sensor bias & return mV for v4.0 offset flux-nulling tower."""
     hall_pt = (0.0, Y_FRONT + HALL_OFFSET_Y, 12.80)
     mag_c = (0.0, Y_FRONT + MAG_OFFSET_Y, MAG_BOT_Z + 1.50)
     ball_c = (0.0, Y_FRONT, saddle_ball_center_z(Y_FRONT))
@@ -663,23 +623,23 @@ def main():
     out_dir = os.path.dirname(os.path.abspath(__file__))
     os.makedirs(os.path.join(out_dir, "previews"), exist_ok=True)
 
-    print("1. Building Part 1: v3.0 Gallery `top_deck` (Top-Face-Down PEI Print & Assembled)...")
+    print("1. Building Part 1: v4.0 Solo Pebble `top_deck` (Top-Face-Down PEI Print & Assembled)...")
     deck_print = build_top_deck(print_orientation=True)
     deck_asm = build_top_deck(print_orientation=False)
     assert deck_print.isValid() and deck_asm.isValid(), "top_deck invalid B-Rep!"
 
-    print("2. Building Part 2: v3.0 Contoured Walnut `base_plinth`...")
+    print("2. Building Part 2: v4.0 Contoured Walnut `base_plinth`...")
     plinth = build_base_plinth()
     assert plinth.isValid(), "base_plinth invalid B-Rep!"
 
-    print("3. Building Part 3: Zero-Rattle Dia 22.00 mm Test Spheres (`presence_marbles`)...")
+    print("3. Building Part 3: Zero-Rattle Dia 22.00 mm Test Sphere (`presence_marbles`)...")
     marbles_plate = build_marbles_plate()
     for s in marbles_plate:
         assert s.isValid(), "marble plate solid invalid!"
 
     print("4. Running Printability, Bed-Contact & Overhang Audits (`Supports = OFF`)...")
-    audit_print_overhangs_and_islands(deck_print, "top_deck.stl (Top-Face-Down)", max_bridge_span_mm=9.5, min_bed_area_mm2=12000.0)
-    audit_print_overhangs_and_islands(plinth, "base_plinth.stl", max_bridge_span_mm=6.5, min_bed_area_mm2=14000.0)
+    audit_print_overhangs_and_islands(deck_print, "top_deck.stl (Top-Face-Down)", max_bridge_span_mm=9.5, min_bed_area_mm2=8000.0)
+    audit_print_overhangs_and_islands(plinth, "base_plinth.stl", max_bridge_span_mm=6.5, min_bed_area_mm2=9500.0)
     audit_print_overhangs_and_islands(marbles_plate[0], "presence_marbles (hemisphere)", max_bridge_span_mm=2.0, min_bed_area_mm2=95.0)
 
     print("5. Running 3D Kelvin-Inversion Hall Flux-Nulling Physics Verification...")
@@ -690,36 +650,36 @@ def main():
         ("top_deck", deck_asm, "base_plinth", plinth),
     ]
 
-    # Virtual Electronics: 3x WS2812B rings, 3x Bias Magnets, 3x SS49E bodies, ESP32-C3 + USB-C plug, 4x M3x12 screws
+    # Virtual Electronics: 1x 8-Bit WS2812B ring (OD 32 / ID 18), 1x Bias Magnet, 1x SS49E
     for idx, cx in enumerate(CHANNEL_XS):
-        ring = Part.makeCylinder(18.50, 2.80, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z + 0.05)).cut(
-            Part.makeCylinder(11.50, 4.00, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z - 0.40))
+        ring = Part.makeCylinder(RING_OUTER_R, 2.80, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z + 0.05)).cut(
+            Part.makeCylinder(RING_INNER_R, 4.00, App.Vector(cx, Y_FRONT, WS2812_SHELF_Z - 0.40))
         )
         mag = Part.makeCylinder(3.00, 3.00, App.Vector(cx, Y_FRONT + MAG_OFFSET_Y, MAG_BOT_Z + 0.03))
         ss49 = Part.makeBox(4.10, 3.00, 1.55, App.Vector(cx - 2.05, Y_FRONT + HALL_OFFSET_Y - 1.50, 12.10))
         check_pairs.append((f"magnet_{idx+1}", mag, f"ss49e_{idx+1}", ss49))
-        for label, comp in [(f"ws2812_ring_{idx+1}", ring), (f"magnet_{idx+1}", mag), (f"ss49e_{idx+1}", ss49)]:
+        for label, comp in [(f"ws2812_8bit_ring_{idx+1}", ring), (f"magnet_{idx+1}", mag), (f"ss49e_{idx+1}", ss49)]:
             check_pairs.append(("top_deck", deck_asm, label, comp))
             check_pairs.append(("base_plinth", plinth, label, comp))
 
-    # Virtual ESP32-C3 SuperMini PCB + USB-C receptacle + external braided USB-C cable overmold & tongue!
+    # Virtual ESP32-C3 SuperMini PCB + USB-C receptacle + external USB-C cable overmold + UNCUT SYB-170 breadboard!
     y_back = TRAY_D / 2.0
     y_pcb_rear = y_back - 3.80 - 1.68 - 0.10
     esp_pcb = Part.makeBox(18.00, 22.52, 1.60, App.Vector(-9.00, y_pcb_rear - 22.52, 3.65))
     esp_usbc = Part.makeBox(8.94, 7.30, 3.20, App.Vector(-4.47, y_pcb_rear - 6.00, 5.25))
     usb_cable_overmold = Part.makeBox(12.20, 18.00, 6.10, App.Vector(-6.10, y_back - 3.50, 3.80))
-    # Virtual Cut Mini Breadboard (`22 x 42 x 8.5 mm`) + Jumper Wire Loop Envelope (`7.5 mm` above board = `16.0 mm` total!)
-    cut_breadboard = Part.makeBox(22.00, 42.00, 16.00, App.Vector(14.00, 3.00, 2.25))
+    # Full UNCUT SYB-170 Mini Breadboard (`35.0 x 45.0 x 8.5 mm`) + `7.5 mm` Jumper Loop Headroom (`16.0 mm` total!)
+    syb170_breadboard = Part.makeBox(35.00, 45.00, 16.00, App.Vector(19.00, -22.50, 2.25))
     for label, comp in [
         ("esp32c3_pcb", esp_pcb),
         ("esp32c3_usbc", esp_usbc),
         ("usbc_cable_overmold", usb_cable_overmold),
-        ("cut_breadboard_and_jumpers", cut_breadboard),
+        ("uncut_syb170_and_jumpers", syb170_breadboard),
     ]:
         check_pairs.append(("top_deck", deck_asm, label, comp))
         check_pairs.append(("base_plinth", plinth, label, comp))
 
-    # Kinematic range-of-motion sweep along Center Thumb-Roll Track (`t = 0.00, 0.25, 0.50, 0.75, 1.00`)
+    # Kinematic range-of-motion sweep along Centered Thumb-Roll Track (`t = 0.00, 0.25, 0.50, 0.75, 1.00`)
     for t_step in [0.00, 0.25, 0.50, 0.75, 1.00]:
         sph_t = make_channel_sphere(0.0, t_step)
         check_pairs.append(("top_deck", deck_asm, f"rolling_sphere_t={t_step:.2f}", sph_t))
@@ -728,18 +688,16 @@ def main():
         inter = s1.common(s2)
         print(f"  Collision({n1} vs {n2}) = {inter.Volume:.6f} mm^3")
         assert inter.Volume == 0.0, f"Collision detected between {n1} and {n2}: {inter.Volume:.6f} mm^3!"
-    print("PASS: 0.000000 mm^3 collision across all enclosure, electronics, USB-C overmold & kinematic roll stations!")
+    print("PASS: 0.000000 mm^3 collision across all enclosure, 8-Bit ring, uncut SYB-170, USB-C overmold & kinematic roll stations!")
 
     # Export print-ready STLs & FCStd files
     save_shape_files([deck_print], "TopDeck", os.path.join(out_dir, "top_deck.FCStd"), os.path.join(out_dir, "top_deck.stl"))
     save_shape_files([plinth], "BasePlinth", os.path.join(out_dir, "base_plinth.FCStd"), os.path.join(out_dir, "base_plinth.stl"))
     save_shape_files(marbles_plate, "PresenceMarbles", os.path.join(out_dir, "presence_marbles.FCStd"), os.path.join(out_dir, "presence_marbles.stl"))
 
-    # Full Assembled Showcase Model (Left sphere active in front, Center & Right spheres resting in rear home nests)
-    m_left_active = make_channel_sphere(CHANNEL_XS[0], 1.0)
-    m_mid_home = make_channel_sphere(CHANNEL_XS[1], 0.0)
-    m_right_home = make_channel_sphere(CHANNEL_XS[2], 0.0)
-    asm_parts = [deck_asm, plinth, m_left_active, m_mid_home, m_right_home]
+    # Full Assembled Showcase Model (Single sphere rolled forward into Front Active Nest!)
+    m_active = make_channel_sphere(0.0, 1.0)
+    asm_parts = [deck_asm, plinth, m_active]
     save_shape_files(asm_parts, "MarbleTrayAssembly", os.path.join(out_dir, "model.FCStd"), os.path.join(out_dir, "model.stl"))
 
     sys.stdout.flush()
