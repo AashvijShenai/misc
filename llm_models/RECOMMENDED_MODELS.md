@@ -41,7 +41,10 @@ Running two **different model families** prevents blind-spot agreement:
 
 ## Adreno Vulkan Fix & Quick Server Launch
 
-On Qualcomm Adreno Vulkan drivers, runtime `shaderc` codegen combined with integer dot-product instructions causes `ggml_vulkan: device lost on Vulkan0`. Setting **`GGML_VK_DISABLE_CODEGEN=1`** fixes it completely while keeping both `fp16` and `int dot` hardware acceleration active (paired with `-b 512 -ub 128` to avoid Adreno watchdog timeouts on long prompts).
+On Qualcomm Adreno Vulkan drivers:
+- Runtime `shaderc` codegen (`codegen: on`) + `int dot: 1` causes `ggml_vulkan: device lost on Vulkan0`.
+- Leaving Flash Attention / `int dot` / `fp16` / shader fusion enabled on Adreno can also overflow logits to `NaN` (causing endless punctuation gibberish from tokens `0..39`).
+- `start_llm.bat` defaults to the verified safe Adreno Vulkan set (`GGML_VK_DISABLE_CODEGEN=1 GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1 GGML_VK_DISABLE_F16=1 GGML_VK_DISABLE_FUSION=1 GGML_VK_DISABLE_COOPMAT=1` + `--flash-attn off -b 512 -ub 128`), and `test_vulkan_output.bat` tests real English prompt output across flag subsets to find the fastest clean config per GPU.
 
 ### Push Downloaded Models (`push_models.bat`)
 
