@@ -1,0 +1,462 @@
+#include "portal.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "crypto.h"
+#include "webui.h"
+
+#if defined(ARDUINO)
+#include <Arduino.h>
+#include <DNSServer.h>
+#include <Update.h>
+#include <WebServer.h>
+#include <WiFi.h>
+
+namespace {
+DNSServer g_dns;
+WebServer g_http(80);
+static constexpr uint32_t PORTAL_IDLE_TIMEOUT_MS = 15UL * 60UL * 1000UL;
+
+void parseHexColor(const String& hex, uint8_t out_rgb[3]) {
+    if (hex.length() == 7 && hex[0] == '#') {
+        long v = strtol(hex.c_str() + 1, nullptr, 16);
+        out_rgb[0] = static_cast<uint8_t>((v >> 16) & 0xFF);
+        out_rgb[1] = static_cast<uint8_t>((v >>  8) & 0xFF);
+        out_rgb[2] = static_cast<uint8_t>( v        & 0xFF);
+    }
+}
+
+String jsonEscape(const char* s) {
+    String out;
+    for (size_t i = 0; s[i] != '\0'; ++i) {
+        char c = s[i];
+        if (c == '"' || c == '\\') out += '\\';
+        if (static_cast<unsigned char>(c) >= 0x20) out += c;
+    }
+    return out;
+}
+
+bool constantTimePinEquals(const char* expected, const String& provided) {
+    size_t elen = strlen(expected);
+    if (elen == 0) return true;
+    size_t plen = provided.length();
+    uint8_t diff = static_cast<uint8_t>(elen ^ plen);
+    for (size_t i = 0; i < elen; ++i) {
+        char pc = (i < plen) ? provided[i] : 0;
+        diff |= static_cast<uint8_t>(expected[i] ^ pc);
+    }
+    return diff == 0;
+}
+} // namespace
+#endif
+
+namespace marble_tray {
+
+bool SetupPortal::checkPinAuthorized() {
+#if defined(ARDUINO)
+    if (!cfg_ || strlen(cfg_->setup_pin) == 0) return true;
+    String hdr = g_http.header("X-Setup-Pin");
+    if (constantTimePinEquals(cfg_->setup_pin, hdr)) return true;
+    g_http.send(403, "application/json", "{\"error\":\"Invalid Setup PIN\"}");
+    return false;
+#else
+    return true;
+#endif
+}
+
+void SetupPortal::touchActivity(uint32_t now_ms) {
+    last_activity_ms_ = now_ms;
+}
+
+void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& sensors) {
+    cfg_ = &cfg;
+    store_ = &store;
+    sensors_ = &sensors;
+    active_ = true;
+    reboot_at_ms_ = 0;
+
+#if defined(ARDUINO)
+    last_activity_ms_ = millis();
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_AP);
+    IPAddress ap_ip(192, 168, 4, 1);
+    IPAddress subnet(255, 255, 255, 0);
+    WiFi.softAPConfig(ap_ip, ap_ip, subnet);
+    std::string ssid = store.setupApSsid();
+    WiFi.softAP(ssid.c_str(), cfg.ap_password);
+
+    g_dns.start(53, "*", ap_ip);
+
+    const char* header_keys[] = {"X-Setup-Pin"};
+    g_http.collectHeaders(header_keys, 1);
+
+    g_http.on("/", HTTP_GET, [this]() {
+        touchActivity(millis());
+        g_http.sendHeader("Cache-Control", "no-store");
+        g_http.send(200, "text/html", SETUP_PORTAL_HTML);
+    });
+
+    g_http.onNotFound([this]() {
+        touchActivity(millis());
+        g_http.sendHeader("Location", "http://192.168.4.1/", true);
+        g_http.send(302, "text/plain", "");
+    });
+
+    g_http.on("/api/live", HTTP_GET, [this]() {
+        char buf[160];
+        snprintf(
+            buf, sizeof(buf),
+            "{\"mask\":%u,\"mv\":[%u],\"emp\":[%u],\"occ\":[%u]}",
+            sensors_->slotMask(),
+            sensors_->latestMillivolts(0),
+            cfg_->empty_mv[0],
+            cfg_->occupied_mv[0]
+        );
+        g_http.sendHeader("Cache-Control", "no-store");
+        g_http.send(200, "application/json", buf);
+    });
+
+    // Read non-secret configuration for UI_ACTIVE_PEERS (2 active slots, 8 capacity)
+    g_http.on("/api/config", HTTP_GET, [this]() {
+        touchActivity(millis());
+
+        String json = "{";
+        json += "\"pin_required\":" + String(strlen(cfg_->setup_pin) > 0 ? "true" : "false") + ",";
+        json += "\"cal_valid\":" + String(cfg_->cal_valid ? "true" : "false") + ",";
+        json += "\"peers\":[";
+        for (uint8_t p = 0; p < UI_ACTIVE_PEERS; ++p) {
+            if (p) json += ",";
+            const PeerProfile& pf = cfg_->peers[p];
+            char room_fp[10] = "none";
+            if (pf.enabled) {
+                uint8_t dummy_k[32];
+                char full_room[33];
+                if (derivePairSubkeys(pf.master_key, dummy_k, full_room)) {
+                    memcpy(room_fp, full_room, 8);
+                    room_fp[8] = '\0';
+                }
+                memset(dummy_k, 0, sizeof(dummy_k));
+            }
+            json += "{";
+            json += "\"enabled\":" + String(pf.enabled ? "true" : "false") + ",";
+            json += "\"role\":\"" + String(pf.role) + "\",";
+            json += "\"room_fp\":\"" + String(room_fp) + "\",";
+            json += "\"name\":\"" + jsonEscape(pf.nickname) + "\",";
+            json += "\"host\":\"" + jsonEscape(pf.worker_host) + "\",";
+            json += "\"color\":[" + String(pf.color_rgb[0]) + "," +
+                                    String(pf.color_rgb[1]) + "," +
+                                    String(pf.color_rgb[2]) + "]";
+            json += "}";
+        }
+        json += "],";
+        json += "\"ssid1\":\"" + jsonEscape(cfg_->wifi_ssid1) + "\",";
+        json += "\"ssid2\":\"" + jsonEscape(cfg_->wifi_ssid2) + "\",";
+        json += "\"slot_rgb\":[";
+        for (uint8_t i = 0; i < NUM_SLOTS; ++i) {
+            if (i) json += ",";
+            json += "[" + String(cfg_->slot_rgb[i][0]) + "," +
+                          String(cfg_->slot_rgb[i][1]) + "," +
+                          String(cfg_->slot_rgb[i][2]) + "]";
+        }
+        json += "],\"slot_label\":[";
+        for (uint8_t i = 0; i < NUM_SLOTS; ++i) {
+            if (i) json += ",";
+            json += "\"" + jsonEscape(cfg_->slot_label[i]) + "\"";
+        }
+        json += "],\"slot_mask\":[" + String(cfg_->slot_peer_mask[0]) + "],";
+        json += "\"together_rgb\":[" + String(cfg_->together_rgb[0]) + "," +
+                                       String(cfg_->together_rgb[1]) + "," +
+                                       String(cfg_->together_rgb[2]) + "],";
+        json += "\"bpm\":" + String(cfg_->heartbeat_bpm) + ",";
+        json += "\"day_bri\":" + String(cfg_->day_brightness_pct) + ",";
+        json += "\"fx_loc\":" + String(cfg_->local_effect) + ",";
+        json += "\"fx_peer\":" + String(cfg_->peer_effect) + ",";
+        json += "\"fx_tog\":" + String(cfg_->together_effect) + ",";
+        json += "\"ping_en\":" + String(cfg_->ping_gesture_enabled ? "true" : "false") + ",";
+        json += "\"tz\":\"" + jsonEscape(cfg_->posix_tz) + "\",";
+        json += "\"q_en\":" + String(cfg_->quiet_enabled ? "true" : "false") + ",";
+        json += "\"q_start\":" + String(cfg_->quiet_start_hour) + ",";
+        json += "\"q_end\":" + String(cfg_->quiet_end_hour) + ",";
+        json += "\"q_bri\":" + String(cfg_->quiet_brightness_pct) + ",";
+        json += "\"rest_min\":" + String(cfg_->auto_rest_minutes);
+        json += "}";
+        g_http.sendHeader("Cache-Control", "no-store");
+        g_http.send(200, "application/json", json);
+    });
+
+    g_http.on("/api/config", HTTP_POST, [this]() {
+        touchActivity(millis());
+        if (!checkPinAuthorized()) return;
+
+        snprintf(cfg_->wifi_ssid1, sizeof(cfg_->wifi_ssid1), "%s", g_http.arg("ssid1").c_str());
+        if (g_http.arg("pass1").length() > 0) {
+            snprintf(cfg_->wifi_pass1, sizeof(cfg_->wifi_pass1), "%s", g_http.arg("pass1").c_str());
+        }
+        snprintf(cfg_->wifi_ssid2, sizeof(cfg_->wifi_ssid2), "%s", g_http.arg("ssid2").c_str());
+        if (g_http.arg("pass2").length() > 0) {
+            snprintf(cfg_->wifi_pass2, sizeof(cfg_->wifi_pass2), "%s", g_http.arg("pass2").c_str());
+        }
+
+        for (uint8_t p = 0; p < UI_ACTIVE_PEERS; ++p) {
+            char key_n[8], key_c[8];
+            snprintf(key_n, sizeof(key_n), "pn%u", static_cast<unsigned>(p));
+            snprintf(key_c, sizeof(key_c), "pc%u", static_cast<unsigned>(p));
+            String nk = g_http.arg(key_n);
+            if (nk.length() > 0) {
+                snprintf(cfg_->peers[p].nickname, sizeof(cfg_->peers[p].nickname), "%s", nk.c_str());
+            }
+            parseHexColor(g_http.arg(key_c), cfg_->peers[p].color_rgb);
+        }
+
+        parseHexColor(g_http.arg("c0"), cfg_->slot_rgb[0]);
+        parseHexColor(g_http.arg("ctog"), cfg_->together_rgb);
+
+        if (g_http.arg("l0").length() > 0) {
+            snprintf(cfg_->slot_label[0], sizeof(cfg_->slot_label[0]), "%s", g_http.arg("l0").c_str());
+        }
+
+        int mv = g_http.arg("m0").toInt();
+        cfg_->slot_peer_mask[0] = static_cast<uint16_t>((mv > 0 && mv <= ALL_PEERS_MASK) ? mv : ALL_PEERS_MASK);
+
+        cfg_->heartbeat_bpm = static_cast<uint8_t>(constrain(g_http.arg("bpm").toInt(), 8, 30));
+        cfg_->day_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("day_bri").toInt(), 5, 100));
+
+        const int max_fx = static_cast<int>(HaloEffectMode::COUNT) - 1;
+        cfg_->local_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_loc").toInt(), 0, max_fx));
+        cfg_->peer_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_peer").toInt(), 0, max_fx));
+        cfg_->together_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_tog").toInt(), 0, max_fx));
+        cfg_->ping_gesture_enabled = (g_http.arg("ping_en") != "0");
+
+        if (g_http.arg("tz").length() > 0) {
+            snprintf(cfg_->posix_tz, sizeof(cfg_->posix_tz), "%s", g_http.arg("tz").c_str());
+        }
+        cfg_->quiet_enabled = (g_http.arg("q_en") == "1");
+        cfg_->quiet_start_hour = static_cast<uint8_t>(constrain(g_http.arg("q_start").toInt(), 0, 23));
+        cfg_->quiet_end_hour   = static_cast<uint8_t>(constrain(g_http.arg("q_end").toInt(), 0, 23));
+        cfg_->quiet_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("q_bri").toInt(), 1, 30));
+        cfg_->auto_rest_minutes = static_cast<uint16_t>(constrain(g_http.arg("rest_min").toInt(), 0, 1440));
+
+        String ap_pass = g_http.arg("ap_pass");
+        if (ap_pass.length() >= 8) {
+            snprintf(cfg_->ap_password, sizeof(cfg_->ap_password), "%s", ap_pass.c_str());
+        }
+
+        String new_pin = g_http.arg("new_pin");
+        if (new_pin == "-") {
+            cfg_->setup_pin[0] = '\0';
+        } else if (new_pin.length() > 0) {
+            snprintf(cfg_->setup_pin, sizeof(cfg_->setup_pin), "%s", new_pin.c_str());
+        }
+
+        store_->save(*cfg_);
+        if (g_http.arg("reboot") == "1") {
+            reboot_at_ms_ = millis() + 800;
+            g_http.send(200, "text/plain", "Saved! Closing Setup AP and starting Solo Pebble encrypted sync...");
+        } else {
+            g_http.send(200, "text/plain", "Configuration saved to NVS.");
+        }
+    });
+
+    g_http.on("/api/calibrate", HTTP_POST, [this]() {
+        touchActivity(millis());
+        if (!checkPinAuthorized()) return;
+
+        sensors_->pollHardware(millis());
+        String step = g_http.arg("step");
+        if (step == "empty") {
+            for (uint8_t i = 0; i < NUM_SLOTS; ++i) {
+                cfg_->empty_mv[i] = sensors_->latestMillivolts(i);
+            }
+            store_->save(*cfg_);
+            g_http.send(200, "text/plain", "Empty baseline captured! Roll the steel sphere forward into the Active Nest and tap Capture Occupied.");
+            return;
+        }
+        if (step == "occupied") {
+            for (uint8_t i = 0; i < NUM_SLOTS; ++i) {
+                uint16_t occ = sensors_->latestMillivolts(i);
+                int diff = static_cast<int>(occ) - static_cast<int>(cfg_->empty_mv[i]);
+                if (abs(diff) < 60) {
+                    g_http.send(400, "text/plain", "Delta < 60mV — verify the Dia 22mm magnetic steel sphere & bias magnet are seated.");
+                    return;
+                }
+                cfg_->occupied_mv[i] = occ;
+            }
+            cfg_->cal_valid = true;
+            store_->save(*cfg_);
+            sensors_->applyCalibration(*cfg_);
+            g_http.send(200, "text/plain", "Solo Pebble Hall sensor calibrated & saved!");
+            return;
+        }
+        g_http.send(400, "text/plain", "Unknown calibration step");
+    });
+
+    // Generate fresh 256-bit Master Key for Peer Slot `peer` (`0..11`)
+    g_http.on("/api/pair/generate", HTTP_POST, [this]() {
+        touchActivity(millis());
+        if (!checkPinAuthorized()) return;
+
+        int peer_idx = g_http.arg("peer").toInt();
+        if (peer_idx < 0 || peer_idx >= static_cast<int>(MAX_PEERS_CAPACITY)) {
+            g_http.send(400, "application/json", "{\"error\":\"Invalid peer slot\"}");
+            return;
+        }
+
+        PeerProfile& pf = cfg_->peers[peer_idx];
+        std::string host = normalizeWorkerHost(g_http.arg("host").c_str());
+        if (host.empty() && pf.worker_host[0] != '\0') host = pf.worker_host;
+        if (host.empty() || host.size() > 64) {
+            g_http.send(400, "application/json", "{\"error\":\"Enter valid Cloudflare Worker hostname\"}");
+            return;
+        }
+
+        uint8_t gate_k[32];
+        std::string gate_raw = g_http.arg("gate").c_str();
+        if (!gate_raw.empty()) {
+            if (!deriveGateKeyFromSecret(gate_raw, gate_k)) {
+                g_http.send(400, "application/json", "{\"error\":\"Gate secret must be >= 8 characters\"}");
+                return;
+            }
+        } else if (pf.enabled) {
+            memcpy(gate_k, pf.gate_key, 32);
+        } else {
+            g_http.send(400, "application/json", "{\"error\":\"Enter Cloudflare WORKER_GATE_SECRET\"}");
+            return;
+        }
+
+        uint8_t master_k[32];
+        fillRandomBytes(master_k, sizeof(master_k));
+
+        std::string partner_tok = encodePairToken('B', master_k, gate_k, host);
+        if (partner_tok.empty()) {
+            g_http.send(500, "application/json", "{\"error\":\"Token generation failed\"}");
+            return;
+        }
+
+        pf.enabled = true;
+        pf.role = 'A';
+        snprintf(pf.worker_host, sizeof(pf.worker_host), "%s", host.c_str());
+        if (g_http.arg("name").length() > 0) {
+            snprintf(pf.nickname, sizeof(pf.nickname), "%s", g_http.arg("name").c_str());
+        }
+        parseHexColor(g_http.arg("color"), pf.color_rgb);
+        memcpy(pf.master_key, master_k, 32);
+        memcpy(pf.gate_key, gate_k, 32);
+        store_->save(*cfg_);
+
+        memset(master_k, 0, sizeof(master_k));
+        memset(gate_k, 0, sizeof(gate_k));
+
+        String resp = "{\"partner_token\":\"" + String(partner_tok.c_str()) + "\"}";
+        g_http.sendHeader("Cache-Control", "no-store");
+        g_http.send(200, "application/json", resp);
+    });
+
+    // Import MT1 Partner Token into Peer Slot `peer` (`0..11`)
+    g_http.on("/api/pair/import", HTTP_POST, [this]() {
+        touchActivity(millis());
+        if (!checkPinAuthorized()) return;
+
+        int peer_idx = g_http.arg("peer").toInt();
+        if (peer_idx < 0 || peer_idx >= static_cast<int>(MAX_PEERS_CAPACITY)) {
+            g_http.send(400, "application/json", "{\"error\":\"Invalid peer slot\"}");
+            return;
+        }
+
+        DecodedPairToken dec;
+        if (!decodePairToken(g_http.arg("token").c_str(), dec)) {
+            g_http.send(400, "application/json", "{\"error\":\"Invalid or corrupted MT1 token\"}");
+            return;
+        }
+
+        PeerProfile& pf = cfg_->peers[peer_idx];
+        pf.enabled = true;
+        pf.role = dec.target_role;
+        snprintf(pf.worker_host, sizeof(pf.worker_host), "%s", dec.worker_host);
+        if (g_http.arg("name").length() > 0) {
+            snprintf(pf.nickname, sizeof(pf.nickname), "%s", g_http.arg("name").c_str());
+        }
+        parseHexColor(g_http.arg("color"), pf.color_rgb);
+        memcpy(pf.master_key, dec.master_key, 32);
+        memcpy(pf.gate_key, dec.gate_key, 32);
+        store_->save(*cfg_);
+        memset(&dec, 0, sizeof(dec));
+
+        String resp = "{\"role\":\"" + String(pf.role) + "\"}";
+        g_http.send(200, "application/json", resp);
+    });
+
+    // Unpair a specific Peer Slot (wipes keys cleanly from NVS)
+    g_http.on("/api/pair/unpair", HTTP_POST, [this]() {
+        touchActivity(millis());
+        if (!checkPinAuthorized()) return;
+
+        int peer_idx = g_http.arg("peer").toInt();
+        if (peer_idx < 0 || peer_idx >= static_cast<int>(MAX_PEERS_CAPACITY)) {
+            g_http.send(400, "text/plain", "Invalid peer slot");
+            return;
+        }
+        PeerProfile& pf = cfg_->peers[peer_idx];
+        pf.enabled = false;
+        pf.worker_host[0] = '\0';
+        memset(pf.master_key, 0, sizeof(pf.master_key));
+        memset(pf.gate_key, 0, sizeof(pf.gate_key));
+        store_->save(*cfg_);
+        g_http.send(200, "text/plain", "Peer unpaired and keys wiped.");
+    });
+
+    g_http.on(
+        "/api/ota", HTTP_POST,
+        [this]() {
+            if (!checkPinAuthorized()) return;
+            bool ok = !Update.hasError();
+            g_http.send(ok ? 200 : 500, "text/plain", ok ? "OTA success! Rebooting..." : "OTA flash failed.");
+            if (ok) reboot_at_ms_ = millis() + 800;
+        },
+        [this]() {
+            touchActivity(millis());
+            if (cfg_ && strlen(cfg_->setup_pin) > 0 &&
+                !constantTimePinEquals(cfg_->setup_pin, g_http.header("X-Setup-Pin"))) {
+                return;
+            }
+            HTTPUpload& up = g_http.upload();
+            if (up.status == UPLOAD_FILE_START) {
+                Update.begin(UPDATE_SIZE_UNKNOWN);
+            } else if (up.status == UPLOAD_FILE_WRITE) {
+                Update.write(up.buf, up.currentSize);
+            } else if (up.status == UPLOAD_FILE_END) {
+                Update.end(true);
+            }
+        }
+    );
+
+    g_http.begin();
+#endif
+}
+
+bool SetupPortal::loop(uint32_t now_ms, HaloEngine& halos) {
+    if (!active_) return false;
+#if defined(ARDUINO)
+    g_dns.processNextRequest();
+    g_http.handleClient();
+    sensors_->pollHardware(now_ms);
+    halos.renderSetupPortalCue(now_ms, sensors_->slotMask());
+
+    if (reboot_at_ms_ != 0 && now_ms >= reboot_at_ms_) {
+        WiFi.softAPdisconnect(true);
+        ESP.restart();
+        return false;
+    }
+    if ((now_ms - last_activity_ms_) >= PORTAL_IDLE_TIMEOUT_MS) {
+        WiFi.softAPdisconnect(true);
+        ESP.restart();
+        return false;
+    }
+#else
+    (void)now_ms;
+    (void)halos;
+#endif
+    return true;
+}
+
+} // namespace marble_tray
