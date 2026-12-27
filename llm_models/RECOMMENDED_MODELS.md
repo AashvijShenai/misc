@@ -36,3 +36,25 @@ Running two **different model families** prevents blind-spot agreement:
 3. **Multimodal models (`Muse-Glimmer-1.5`):** Download the matching `mmproj` file alongside the main GGUF and launch `llama-server` with `--jinja --mmproj <mmproj_file>`.
 4. **Offline Finance Rule:** Use local LLMs to parse private CSVs/PDFs and **generate Python scripts** (`pandas` / `numpy`) for exact arithmetic rather than trusting raw mental math.
 5. **Models skipped for 128–144 GB RAM:** Ultra-massive 500B–750B+ MoE checkpoints (e.g., DeepSeek-V4.1-Flash at ~233 GB for 1-bit / ~300–500 GB for 2–4 bit) exceed 144 GB RAM and require 256–384 GB+ clusters.
+
+---
+
+## Adreno Vulkan Troubleshooting & Quick Server Launch
+
+If `llama-bench` reports `ggml_vulkan: device lost on Vulkan0` on a Qualcomm Adreno GPU while `-ngl 0` (CPU) works, run the helper script from Windows (replace `<IP>:<PORT>` with your device's ADB address):
+
+```cmd
+llm_models\test_vulkan.bat 192.168.0.8:<PORT>
+```
+
+It sequentially tests the key `GGML_VK_*` workarounds (`GGML_VK_DISABLE_INTEGER_DOT_PRODUCT`, `GGML_VK_DISABLE_CODEGEN`, `GGML_VK_DISABLE_F16`, `GGML_VK_DISABLE_FUSION`, `GGML_VK_MAX_NODES_PER_SUBMIT`, `GGML_VK_PREFER_HOST_MEMORY`) to identify the fastest stable Vulkan configuration.
+
+### Manual Copy-Paste Launch Command (`llama-server` on `:18080`)
+
+Replace `<WINNING_ENV_VARS>` with the env vars from whichever test printed `t/s` (or remove `env <...>` and change `-ngl 99` to `-ngl 0` for immediate CPU mode):
+
+```cmd
+adb -s 192.168.0.8:<PORT> shell "su 0 sh -c 'nohup env <WINNING_ENV_VARS> /product/bin/llama-server -m /data/potato/models/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf --host 0.0.0.0 --port 18080 -ngl 99 -c 8192 >/data/potato/state/worker.log 2>&1 &'"
+```
+
+Then open **`http://192.168.0.8:18080`** in your browser for the built-in chat UI, or point VS Code (Continue / Cline / Roo Code) at **`http://192.168.0.8:18080/v1`**.
