@@ -43,6 +43,18 @@ Running two **different model families** prevents blind-spot agreement:
 
 On Qualcomm Adreno Vulkan drivers, runtime `shaderc` codegen combined with integer dot-product instructions causes `ggml_vulkan: device lost on Vulkan0`. Setting **`GGML_VK_DISABLE_CODEGEN=1`** fixes it completely while keeping both `fp16` and `int dot` hardware acceleration active (paired with `-b 512 -ub 128` to avoid Adreno watchdog timeouts on long prompts).
 
+### Push Downloaded Models (`push_models.bat`)
+
+Push a whole folder of downloaded `.gguf` files (including split models in subfolders) or a single `.gguf` file into `/data/potato/models`, automatically skipping files that already exist with matching byte size and replacing interrupted partial uploads:
+
+```cmd
+:: Push every .gguf inside a folder (recursive, skips matching sizes)
+llm_models\push_models.bat 192.168.0.8:<PORT> D:\models
+
+:: Push a single .gguf file
+llm_models\push_models.bat 192.168.0.8:<PORT> D:\models\Qwen3.5-35B-A3B-UD-Q4_K_XL.gguf
+```
+
 ### One-Command Launcher (`start_llm.bat`)
 
 Run from Windows (replace `<IP>:<PORT>` with your device's ADB address):
