@@ -10,14 +10,14 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 # Brand & Directories
 APP_NAME = "shvij planner"
-APP_VERSION = "v1.0"
+APP_VERSION = "v1.1"
 APP_FULL_TITLE = f"{APP_NAME} {APP_VERSION}"
 
 ROOT_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = ROOT_DIR / "assets"
 OUTPUT_DIR = ROOT_DIR / "output"
 PREVIEWS_DIR = ROOT_DIR / "previews"
-OUTPUT_PDF = OUTPUT_DIR / "shvij_planner_v1.0.pdf"
+OUTPUT_PDF = OUTPUT_DIR / "shvij_planner_v1.1.pdf"
 
 YEAR = 2027
 

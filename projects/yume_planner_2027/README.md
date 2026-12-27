@@ -1,14 +1,14 @@
-# shvij planner v1.0 (2027 Landscape Notability Edition)
+# shvij planner v1.1 (2027 Landscape Notability Edition)
 
 Bespoke, programmatically generated **511-page** hyperlinked digital planner tailored for **11-inch iPad Air (Landscape)** in **Notability**, built with Python + ReportLab + PyMuPDF.
 
 ## Quick Summary
-- **Output PDF**: `output/shvij_planner_v1.0.pdf` (**511 pages**, ~15.8 MB, **21,122 verified internal hyperlinks**, 127 native PDF outline bookmarks)
-- **Format**: 11" iPad Air Landscape (`850 × 590 pt`, `1.44:1`), smooth soothing pastel palettes on warm archival paper (`#F7F5F0`), **Monday start**
+- **Output PDF**: `output/shvij_planner_v1.1.pdf` (**511 pages**, ~15.8 MB, **21,122 verified internal hyperlinks**, 127 native PDF outline bookmarks, `/PageLayout /SinglePage`)
+- **Format**: 11" iPad Air Landscape (`850 × 590 pt`, `1.44:1`), smooth soothing pastel palettes on warm archival paper, **Monday start**
 - **37 Bespoke Illustrations**: 12 seasonal watercolor botanicals + Cover art + **24 joyful, whimsical sketchbook character doodles** rotated across daily spreads, weekly reviews, and every hub so nothing feels repetitive
 
 ## Structure
-- **Cover, Master Index & Quick Guide** (3 pages) — includes `#F7F5F0` paper white-out hex & Secret Bar directory
+- **Cover, Master Index & 2027 Seasonal Gallery** (3 pages) — full-page 12-month pastel botanical gallery with writable monthly words/intentions & Secret Bar directory
 - **Yearly Overview, Goals & Balance Wheel** (11 pages) — 2027 12-month grid with links to every month, week review & day + 8 goal breakouts + Level 10 wheel
 - **Monthly Views** (12 pages) — pastel monthly palettes, seasonal botanicals, clickable date pills → 2-Day Daily spreads, `W##` badges → Weekly Reviews
 - **Weekly Reviews** (53 pages) — Wins, Friction/Lessons, Health/Fitness check-in, Projects pulse, grid-snapped Next Week's Top 3 & rotating happy doodles

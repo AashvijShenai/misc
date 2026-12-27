@@ -86,14 +86,17 @@ def audit_pdf() -> None:
         if expected_p not in targets_on(src_k):
             semantic_failures.append((src_k, dst_k, expected_p))
 
-    # Check PDF TOC / Outlines exist
+    # Check PDF TOC / Outlines & SinglePage viewer layout catalog hint
     toc = doc.get_toc()
+    page_layout = doc.xref_get_key(doc.pdf_catalog(), "PageLayout")
     print(f"Total internal GoTo links verified: {total_links:,}")
     print(f"PDF Outline / Bookmark entries:     {len(toc)}")
+    print(f"PDF Catalog PageLayout:             {page_layout[1]}")
     print(f"Broken links:                       {len(broken_links)}")
     print(f"Zero-area links:                    {len(zero_area)}")
     print(f"Out-of-bounds links:                {len(oob_links)}")
     print(f"Semantic route check failures:      {len(semantic_failures)}")
+    assert page_layout[1] == "/SinglePage", f"Expected /SinglePage, got {page_layout}"
 
     if broken_links or zero_area or oob_links or semantic_failures:
         for item in (broken_links + zero_area + oob_links + semantic_failures)[:15]:
@@ -105,7 +108,7 @@ def audit_pdf() -> None:
     samples: List[Tuple[str, str]] = [
         ("01_cover.png", "cover"),
         ("02_index.png", "index"),
-        ("03_guide.png", "guide"),
+        ("03_seasonal_gallery.png", "guide"),
         ("04_yearly.png", "yearly"),
         ("05_year_review.png", "year_review"),
         ("06_month_jan.png", "month:01"),

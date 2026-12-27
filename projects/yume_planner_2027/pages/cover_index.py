@@ -165,7 +165,7 @@ def draw_index(c: Canvas, reg: PageRegistry) -> None:
         active_top="index",
         accent=NEUTRAL_PRIMARY,
         accent_soft=NEUTRAL_SOFT,
-        context_pills=[("Quick Guide & Hex", "guide", False)],
+        context_pills=[("Seasonal Gallery", "guide", False)],
     )
     y_top = draw_page_header(
         c,
@@ -368,7 +368,7 @@ def draw_index(c: Canvas, reg: PageRegistry) -> None:
         ("Journal Vault & Monthly Highlights", "journal"),
         ("Lessons & Reflections of 2027", "journal_lessons"),
         ("Template Closet (Copy & Paste)", "templates"),
-        (f"Quick Guide & Palette ({PAPER_HEX})", "guide"),
+        (f"{YEAR} Seasonal Gallery", "guide"),
     ]
     orow = (bo - oy - 8.0) / len(other_links)
     for i, (lbl, key) in enumerate(other_links):
@@ -424,6 +424,7 @@ def draw_index(c: Canvas, reg: PageRegistry) -> None:
 
 
 def draw_guide(c: Canvas, reg: PageRegistry) -> None:
+    """Page 3: Spacious full-page 2027 Seasonal Gallery (zero hex codes, zero tips)."""
     begin_page(c, reg, "guide")
     draw_chrome(
         c,
@@ -435,89 +436,66 @@ def draw_guide(c: Canvas, reg: PageRegistry) -> None:
     )
     y_top = draw_page_header(
         c,
-        f"Quick Guide & Pastel Palette · {APP_FULL_TITLE}",
+        f"{YEAR} Seasonal Gallery",
         "",
         NEUTRAL_PRIMARY,
         art_filename="doodle_gardening.png",
     )
 
-    top_h = 148.0
-    top_y = y_top - top_h
-    left_w = 340.0
-    right_w = CONTENT_W - left_w - 12.0
-
-    bs = draw_section_card(c, CONTENT_LEFT, top_y, left_w, top_h, "NOTABILITY WHITE-OUT & PAPER HEX CODES", NEUTRAL_PRIMARY, NEUTRAL_SOFT)
-    swatches = [
-        ("Archival Paper (Background Mask)", PAPER_HEX),
-        ("Lifted Card Fill", "#FDFCF9"),
-        ("Subtle Tinted Header", "#F3F0E9"),
-        ("Soft Charcoal Ink", "#3A3733"),
-        ("Muted Taupe Text", "#857F77"),
-    ]
-    sy = bs - 22.0
-    for name, hx in swatches:
-        c.setFillColor(HexColor(hx))
-        c.setStrokeColor(LINE_STRONG)
-        c.setLineWidth(0.6)
-        c.roundRect(CONTENT_LEFT + 12, sy, 26, 14, 3.0, fill=1, stroke=1)
-        c.setFillColor(INK)
-        c.setFont(FONT_SANS_BOLD, 7.6)
-        c.drawString(CONTENT_LEFT + 46, sy + 4.0, hx)
-        c.setFillColor(INK_MUTED)
-        c.setFont(FONT_SANS, 7.5)
-        c.drawString(CONTENT_LEFT + 96, sy + 4.0, name)
-        sy -= 22.0
-
-    rx = CONTENT_LEFT + left_w + 12.0
-    bt = draw_section_card(c, rx, top_y, right_w, top_h, "NOTABILITY TIPS", NEUTRAL_PRIMARY, NEUTRAL_SOFT)
-    tips = [
-        ("Hyperlinks:", "Use finger tap or Hand / Read-Only mode to jump tabs, dates, projects, trips & secret pages."),
-        ("Progress Bars:", "Use Notability's Highlighter (straight-line hold) to fill each 10% or 5% block."),
-        ("Secret Bar (01–14):", "14 completely plain sections × 3 linked pages each for overarching tasks & mind palaces."),
-        ("Copy-Paste Templates:", "Copy any sheet from TEMPLATES and paste at the end of your note to preserve all links."),
-        ("2-Day 60/40 Spreads:", "Two days side-by-side: top 60% grid-snapped Fitness & Tasks, bottom 40% dot-grid Journal."),
-    ]
-    ty = bt - 18.0
-    for head, body in tips:
-        c.setFillColor(INK)
-        c.setFont(FONT_SANS_BOLD, 7.5)
-        c.drawString(rx + 12, ty, "• " + head)
-        c.setFillColor(INK_SOFT)
-        c.setFont(FONT_SANS, 7.2)
-        c.drawString(rx + 22, ty - 10.0, body)
-        ty -= 24.5
-
-    bot_y = CONTENT_BOTTOM
-    bot_h = top_y - 12.0 - bot_y
-    bm = draw_section_card(c, CONTENT_LEFT, bot_y, CONTENT_W, bot_h, "12 MONTHLY PASTEL PALETTES", NEUTRAL_PRIMARY, CARD_TINT)
+    # Full-page 4x3 luminous seasonal watercolor showcase
     cols, rows = 4, 3
-    gx, gy = 8.0, 8.0
-    cw = (CONTENT_W - 20.0 - (cols - 1) * gx) / cols
-    ch = (bm - bot_y - 16.0 - (rows - 1) * gy) / rows
+    gx, gy = 10.0, 10.0
+    cw = (CONTENT_W - (cols - 1) * gx) / cols
+    ch = (y_top - CONTENT_BOTTOM - (rows - 1) * gy) / rows
+
     for m in range(1, 13):
         theme = MONTH_THEMES[m]
         r = (m - 1) // cols
         col = (m - 1) % cols
-        mx = CONTENT_LEFT + 10.0 + col * (cw + gx)
-        my = bm - 8.0 - (r + 1) * ch - r * gy
-        c.setFillColor(theme.pale)
+        mx = CONTENT_LEFT + col * (cw + gx)
+        my = y_top - (r + 1) * ch - r * gy
+
+        # Soft pastel framed card
+        c.setFillColor(CARD_BG)
         c.setStrokeColor(theme.soft)
-        c.setLineWidth(0.65)
-        c.roundRect(mx, my, cw, ch, 4.5, fill=1, stroke=1)
+        c.setLineWidth(0.75)
+        c.roundRect(mx, my, cw, ch, 6.0, fill=1, stroke=1)
 
+        # Gentle pastel header wash
+        hh = 26.0
+        c.setFillColor(theme.pale)
+        c.roundRect(mx + 0.5, my + ch - hh, cw - 1.0, hh - 0.5, 5.5, fill=1, stroke=0)
+        c.rect(mx + 0.5, my + ch - hh, cw - 1.0, 6.0, fill=1, stroke=0)
+        c.setStrokeColor(theme.soft)
+        c.setLineWidth(0.45)
+        c.line(mx, my + ch - hh, mx + cw, my + ch - hh)
+
+        # Subtle paired pastel dots + editorial month name
         c.setFillColor(theme.primary)
-        c.roundRect(mx + 8, my + ch - 18, 12, 10, 2.0, fill=1, stroke=0)
+        c.circle(mx + 13.0, my + ch - 13.0, 3.6, fill=1, stroke=0)
         c.setFillColor(theme.secondary)
-        c.roundRect(mx + 23, my + ch - 18, 12, 10, 2.0, fill=1, stroke=0)
+        c.circle(mx + 22.5, my + ch - 13.0, 3.0, fill=1, stroke=0)
 
         c.setFillColor(theme.primary)
-        c.setFont(FONT_SERIF_BOLD, 11.0)
-        c.drawString(mx + 42, my + ch - 16.5, theme.name)
-        c.setFillColor(INK_FAINT)
-        c.setFont(FONT_SANS, 6.0)
-        c.drawString(mx + 8, my + 8.0, f"{theme.primary_hex}  ·  {theme.secondary_hex}")
+        c.setFont(FONT_SERIF_BOLD, 12.0)
+        c.drawString(mx + 32.0, my + ch - 17.0, theme.name)
+        c.setFont(FONT_SANS_BOLD, 7.2)
+        c.drawRightString(mx + cw - 9.0, my + ch - 15.5, f"{m:02d} →")
 
-        draw_doodle(c, theme.art_filename, mx + cw - 72.0, my + 5.0, 66.0, ch - 12.0, align_x="right", align_y="center")
-        add_link(c, (mx, my, mx + cw, my + ch), reg, f"month:{m:02d}")
+        # Generous centered seasonal watercolor botanical illustration
+        art_bot = my + 30.0
+        art_h = (my + ch - hh - 6.0) - art_bot
+        draw_doodle(c, theme.art_filename, mx + 12.0, art_bot, cw - 24.0, art_h, align_x="center", align_y="center")
+
+        # Clean writable monthly word / intention line at bottom
+        c.setFillColor(INK_FAINT)
+        c.setFont(FONT_SANS_SEMI, 5.8)
+        c.drawString(mx + 10.0, my + 16.5, "WORD / INTENTION")
+        c.setStrokeColor(LINE_LIGHT)
+        c.setLineWidth(0.5)
+        c.line(mx + 10.0, my + 8.5, mx + cw - 10.0, my + 8.5)
+
+        # Tapping the header/artwork area opens that month; bottom line stays free to write on
+        add_link(c, (mx, my + 24.0, mx + cw, my + ch), reg, f"month:{m:02d}")
 
     c.showPage()

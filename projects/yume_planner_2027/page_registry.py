@@ -144,7 +144,7 @@ class PageRegistry:
         # 1. Cover, Master Index & Yearly
         self.add("cover", f"{APP_FULL_TITLE} ({YEAR})", outline_group="Root", outline_level=0)
         self.add("index", "Master Index", outline_group="Root", outline_level=0)
-        self.add("guide", "Quick Guide & Pastel Palette", outline_group="Root", outline_level=1)
+        self.add("guide", f"{YEAR} Seasonal Gallery", outline_group="Root", outline_level=1)
         self.add("yearly", f"{YEAR} Yearly Overview", outline_group="Yearly", outline_level=0)
         self.add("yearly_goals", "Yearly Goals & Intentions", outline_group="Yearly", outline_level=1)
         for g in range(1, NUM_GOALS + 1):

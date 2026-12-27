@@ -187,10 +187,11 @@ def build_pdf() -> None:
 
     c.save()
 
-    # Optimize PDF object streams & deduplicate resources for ultra-fast iPad/Notability loading
+    # Optimize PDF object streams & set /PageLayout /SinglePage for book-style viewers
     import pymupdf
     tmp_path = OUTPUT_PDF.with_suffix(".opt.pdf")
     doc = pymupdf.open(str(OUTPUT_PDF))
+    doc.xref_set_key(doc.pdf_catalog(), "PageLayout", "/SinglePage")
     doc.save(str(tmp_path), garbage=4, deflate=True, use_objstms=True)
     doc.close()
     tmp_path.replace(OUTPUT_PDF)
