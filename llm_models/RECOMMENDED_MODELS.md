@@ -39,22 +39,35 @@ Running two **different model families** prevents blind-spot agreement:
 
 ---
 
-## Adreno Vulkan Troubleshooting & Quick Server Launch
+## Adreno Vulkan Fix & Quick Server Launch
 
-If `llama-bench` reports `ggml_vulkan: device lost on Vulkan0` on a Qualcomm Adreno GPU while `-ngl 0` (CPU) works, run the helper script from Windows (replace `<IP>:<PORT>` with your device's ADB address):
+On Qualcomm Adreno Vulkan drivers, runtime `shaderc` codegen combined with integer dot-product instructions causes `ggml_vulkan: device lost on Vulkan0`. Setting **`GGML_VK_DISABLE_CODEGEN=1`** fixes it completely while keeping both `fp16` and `int dot` hardware acceleration active (paired with `-b 512 -ub 128` to avoid Adreno watchdog timeouts on long prompts).
+
+### One-Command Launcher (`start_llm.bat`)
+
+Run from Windows (replace `<IP>:<PORT>` with your device's ADB address):
+
+```cmd
+:: Start default smoke-test model (Qwen2.5-Coder-7B) on Vulkan :18080
+llm_models\start_llm.bat 192.168.0.8:<PORT>
+
+:: Start any other downloaded GGUF model
+llm_models\start_llm.bat 192.168.0.8:<PORT> /data/potato/models/<model.gguf>
+
+:: Start a vision/multimodal model with mmproj
+llm_models\start_llm.bat 192.168.0.8:<PORT> /data/potato/models/<model.gguf> /data/potato/models/<mmproj.gguf>
+
+:: Tail logs or stop the server
+llm_models\start_llm.bat 192.168.0.8:<PORT> logs
+llm_models\start_llm.bat 192.168.0.8:<PORT> stop
+```
+
+Then open **`http://192.168.0.8:18080`** in your browser for the built-in chat UI, or point VS Code (Continue / Cline / Roo Code) at **`http://192.168.0.8:18080/v1`**.
+
+### Vulkan Diagnostic Script (`test_vulkan.bat`)
+
+If you bring up a new GPU/driver and want to benchmark `GGML_VK_*` workarounds:
 
 ```cmd
 llm_models\test_vulkan.bat 192.168.0.8:<PORT>
 ```
-
-It sequentially tests the key `GGML_VK_*` workarounds (`GGML_VK_DISABLE_INTEGER_DOT_PRODUCT`, `GGML_VK_DISABLE_CODEGEN`, `GGML_VK_DISABLE_F16`, `GGML_VK_DISABLE_FUSION`, `GGML_VK_MAX_NODES_PER_SUBMIT`, `GGML_VK_PREFER_HOST_MEMORY`) to identify the fastest stable Vulkan configuration.
-
-### Manual Copy-Paste Launch Command (`llama-server` on `:18080`)
-
-Replace `<WINNING_ENV_VARS>` with the env vars from whichever test printed `t/s` (or remove `env <...>` and change `-ngl 99` to `-ngl 0` for immediate CPU mode):
-
-```cmd
-adb -s 192.168.0.8:<PORT> shell "su 0 sh -c 'nohup env <WINNING_ENV_VARS> /product/bin/llama-server -m /data/potato/models/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf --host 0.0.0.0 --port 18080 -ngl 99 -c 8192 >/data/potato/state/worker.log 2>&1 &'"
-```
-
-Then open **`http://192.168.0.8:18080`** in your browser for the built-in chat UI, or point VS Code (Continue / Cline / Roo Code) at **`http://192.168.0.8:18080/v1`**.
