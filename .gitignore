@@ -24,6 +24,8 @@
 !projects/**/*.3mf
 !projects/**/*.step
 !projects/maker_logo_stamp/maker_logo.svg
+!projects/yume_planner_2027/assets/*.png
+!projects/yume_planner_2027/output/*.pdf
 
 # Track root reference guides & .gitignore
 !GEMINI.md
@@ -50,6 +52,8 @@ site/public/assets/media/.DS_Store
 # Never track local virtualenvs, caches, editor backups, or uncompressed CAD/mesh binaries
 projects/musicBox/.venv/
 projects/musicBox/.venv/**
+projects/yume_planner_2027/.venv/
+projects/yume_planner_2027/.venv/**
 projects/musicBox/.pytest_cache/
 projects/musicBox/.pytest_cache/**
 tools/mapmaker/exports/
