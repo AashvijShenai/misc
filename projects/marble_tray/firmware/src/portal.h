@@ -21,12 +21,12 @@ size_t buildCaptiveDnsResponse(
 class SetupPortal {
 public:
     void begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& sensors);
+    void touchActivity(uint32_t now_ms);
     // Returns false when 15-minute idle timeout expires or user clicks "Save & Reboot"
     bool loop(uint32_t now_ms, HaloEngine& halos);
 
 private:
     bool checkPinAuthorized();
-    void touchActivity(uint32_t now_ms);
 
     TrayConfig*      cfg_     = nullptr;
     ConfigStore*     store_   = nullptr;

@@ -118,7 +118,7 @@ bool CloudSyncClient::isCloudOfflineLong(uint32_t now_ms) const {
     for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
         if (pool_[m].in_use && pool_[m].connected) return false;
     }
-    return (now_ms - last_cloud_ok_ms_) >= OFFLINE_NOTICE_AFTER;
+    return static_cast<int32_t>(now_ms - last_cloud_ok_ms_) >= static_cast<int32_t>(OFFLINE_NOTICE_AFTER);
 }
 
 bool CloudSyncClient::consumeOtaCheckRequest() {
@@ -155,9 +155,11 @@ void CloudSyncClient::buildHaloView(uint32_t now_ms, uint8_t local_phase_q8, Mul
             expired = (age_sec > rest_limit_sec);
         }
         out_view.active_slot_mask[p] = expired ? 0 : rt_[p].remote_slot_mask;
-        if (rt_[p].remote_ping_until_ms > now_ms) {
+        if (rt_[p].remote_ping_until_ms != 0 && static_cast<int32_t>(rt_[p].remote_ping_until_ms - now_ms) > 0) {
             out_view.ping_active[p] = true;
-            out_view.ping_elapsed_ms[p] = now_ms - rt_[p].remote_ping_start_ms;
+            out_view.ping_elapsed_ms[p] = (static_cast<int32_t>(now_ms - rt_[p].remote_ping_start_ms) > 0)
+                ? (now_ms - rt_[p].remote_ping_start_ms)
+                : 0u;
         } else {
             out_view.ping_active[p] = false;
             out_view.ping_elapsed_ms[p] = 0;
@@ -570,7 +572,7 @@ void CloudSyncClient::loop(
             sendMuxSubscriptions(m, now_utc);
         }
 
-        if ((now_ms - ms.last_ping_ms) >= NAT_PING_INTERVAL_MS) {
+        if (static_cast<int32_t>(now_ms - ms.last_ping_ms) >= static_cast<int32_t>(NAT_PING_INTERVAL_MS)) {
             g_mux_ws[m].sendTXT("ping");
             ms.last_ping_ms = now_ms;
         }
@@ -584,7 +586,8 @@ void CloudSyncClient::loop(
         uint8_t wire_mask = encodeWireMask(eff_mask, peer_ping);
         uint8_t m = rt_[p].pool_idx;
         if (m < MAX_POOLED_MUX_SOCKETS && pool_[m].connected) {
-            if (wire_mask != rt_[p].last_sent_wire_mask || (now_ms - rt_[p].last_state_tx_ms) >= STATE_REFRESH_MS) {
+            if (wire_mask != rt_[p].last_sent_wire_mask ||
+                static_cast<int32_t>(now_ms - rt_[p].last_state_tx_ms) >= static_cast<int32_t>(STATE_REFRESH_MS)) {
                 sendPeerMuxState(p, now_ms, now_utc, wire_mask, in_quiet_hours, local_phase_q8);
             }
         }

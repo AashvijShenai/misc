@@ -6,6 +6,10 @@
 #include "crypto.h"
 #include "webui.h"
 
+namespace {
+static constexpr uint32_t PORTAL_IDLE_TIMEOUT_MS = 15UL * 60UL * 1000UL;
+} // namespace
+
 #if defined(ARDUINO)
 #include <Arduino.h>
 #include <Update.h>
@@ -17,7 +21,6 @@ namespace {
 WiFiUDP g_dns_udp;
 uint8_t g_ap_ip_bytes[4] = {192, 168, 4, 1};
 WebServer g_http(80);
-static constexpr uint32_t PORTAL_IDLE_TIMEOUT_MS = 15UL * 60UL * 1000UL;
 
 void parseHexColor(const String& hex, uint8_t out_rgb[3]) {
     if (hex.length() == 7 && hex[0] == '#') {
@@ -576,25 +579,32 @@ bool SetupPortal::loop(uint32_t now_ms, HaloEngine& halos) {
     }
     g_http.handleClient();
 
-    if (last_sensor_ms_ == 0 || (now_ms - last_sensor_ms_) >= 100) {
-        last_sensor_ms_ = now_ms;
-        sensors_->pollHardware(now_ms);
-        halos.renderSetupPortalCue(now_ms, sensors_->slotMask());
+    // Re-read millis() AFTER handleClient() since HTTP handlers advance last_activity_ms_ = millis()!
+    uint32_t cur_ms = millis();
+    if (last_sensor_ms_ == 0 || static_cast<int32_t>(cur_ms - last_sensor_ms_) >= 100) {
+        last_sensor_ms_ = cur_ms;
+        sensors_->pollHardware(cur_ms);
+        halos.renderSetupPortalCue(cur_ms, sensors_->slotMask());
     }
 
-    if (reboot_at_ms_ != 0 && now_ms >= reboot_at_ms_) {
+    if (reboot_at_ms_ != 0 && static_cast<int32_t>(cur_ms - reboot_at_ms_) >= 0) {
+        Serial.println("[Portal] Rebooting into locked sync mode...");
         WiFi.softAPdisconnect(true);
         ESP.restart();
         return false;
     }
-    if ((now_ms - last_activity_ms_) >= PORTAL_IDLE_TIMEOUT_MS) {
+    if (static_cast<int32_t>(cur_ms - last_activity_ms_) >= static_cast<int32_t>(PORTAL_IDLE_TIMEOUT_MS)) {
+        Serial.println("[Portal] 15m idle timeout -> rebooting");
         WiFi.softAPdisconnect(true);
         ESP.restart();
         return false;
     }
 #else
-    (void)now_ms;
     (void)halos;
+    if (static_cast<int32_t>(now_ms - last_activity_ms_) >= static_cast<int32_t>(PORTAL_IDLE_TIMEOUT_MS)) {
+        active_ = false;
+        return false;
+    }
 #endif
     return true;
 }
