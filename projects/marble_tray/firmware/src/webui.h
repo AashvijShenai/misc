@@ -7,7 +7,7 @@ static const char SETUP_PORTAL_HTML[] = R"RAWHTML(<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Presence Pebble Setup (v4.0 Solo)</title>
+<title>Presence Pebble Setup (v4.1 Solo)</title>
 <style>
 :root{--bg:#161412;--card:#211e1b;--line:#36312c;--txt:#f2ede4;--mut:#a89f93;--acc:#e07a3c;--ok:#3ca86b;--teal:#1cd4c4}
 *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -37,7 +37,7 @@ button.sm{padding:6px 10px;font-size:.78rem;width:auto;margin-top:0}
 </style>
 </head>
 <body>
-<h1>Paired Presence Pebble <small style="color:var(--mut);font-weight:400">v4.0 Solo 8-Bit</small></h1>
+<h1>Paired Presence Pebble <small id="fwBadge" style="color:var(--mut);font-weight:400">v4.1 Solo 8-Bit</small></h1>
 <div class="sub">Zero-Knowledge E2EE Setup Portal (Auto-locks after 15m idle)</div>
 
 <div class="card" id="pinCard" style="display:none">
@@ -65,7 +65,7 @@ button.sm{padding:6px 10px;font-size:.78rem;width:auto;margin-top:0}
     Pair with your friend (or up to 2 peers directly; 8-peer engine splits the 8-LED ring into color sectors).
   </div>
   <div class="row" style="margin-top:6px">
-    <div><label>Default Cloudflare Worker Host (for Generate)</label><input type="text" id="defWorker" placeholder="marble-tray-relay.acct.workers.dev"></div>
+    <div><label>Default Cloudflare Worker Host (for Generate)</label><input type="text" id="defWorker" placeholder="pebble.sparksnstrokes.com" value="pebble.sparksnstrokes.com"></div>
     <div><label>WORKER_GATE_SECRET (for Generate, write-only)</label><input type="password" id="defGate" placeholder="Paste wrangler secret"></div>
   </div>
   <div id="peerCards"></div>
@@ -237,6 +237,7 @@ function toggleImport(idx){
 
 async function loadCfg(){
   const r=await fetch('/api/config'); const d=await r.json();
+  if(d.fw) document.getElementById('fwBadge').textContent='v'+d.fw+' Solo 8-Bit';
   document.getElementById('pinCard').style.display=d.pin_required?'block':'none';
   document.getElementById('calBadge').textContent=d.cal_valid?'Calibrated':'Uncalibrated';
   document.getElementById('calBadge').className='pill'+(d.cal_valid?' on':'');

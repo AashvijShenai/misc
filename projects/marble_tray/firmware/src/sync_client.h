@@ -27,6 +27,9 @@ public:
     bool    isPeerOnline(uint8_t peer_idx) const;
     uint8_t peerRemoteMask(uint8_t peer_idx) const;
     bool    isCloudOfflineLong(uint32_t now_ms) const;
+    bool    hasVerifiedCloudSinceBoot() const { return cloud_verified_since_boot_; }
+    bool    consumeOtaCheckRequest();
+    void    pauseSocketsForOta();
     int     currentLocalHour() const;
 
     // Multiplexed `/v2/mux` (`0x11` / `0x12`) and direct `/v1/room` (`0x01` / `0x02`) frame ingestion
@@ -91,6 +94,8 @@ private:
     uint32_t          last_wifi_attempt_ms_= 0;
     bool              ntp_started_         = false;
     uint32_t          last_cloud_ok_ms_    = 0;
+    bool              cloud_verified_since_boot_ = false;
+    bool              ota_check_requested_ = false;
     uint32_t          last_http_poll_ms_   = 0;
     uint8_t           http_rr_peer_        = 0;
 };

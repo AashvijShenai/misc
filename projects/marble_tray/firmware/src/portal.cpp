@@ -78,13 +78,28 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
 
 #if defined(ARDUINO)
     last_activity_ms_ = millis();
-    WiFi.disconnect(true);
+    WiFi.persistent(false);
+    WiFi.disconnect(true, true);
     WiFi.mode(WIFI_AP);
+    delay(100);
+    WiFi.setSleep(false);
+#if !defined(TRAY_TARGET_ESP32DEV)
+    // ESP32-C3 SuperMini LDO/ceramic antenna stability fix (default 19.5 dBm collapses RF on clones)
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
+
+    std::string ssid = store.setupApSsid();
+    bool ap_ok = WiFi.softAP(ssid.c_str(), cfg.ap_password, 1, 0, 4);
+    delay(150);
+
     IPAddress ap_ip(192, 168, 4, 1);
     IPAddress subnet(255, 255, 255, 0);
     WiFi.softAPConfig(ap_ip, ap_ip, subnet);
-    std::string ssid = store.setupApSsid();
-    WiFi.softAP(ssid.c_str(), cfg.ap_password);
+#if !defined(TRAY_TARGET_ESP32DEV)
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
+    Serial.printf("[Portal] SoftAP=%s SSID=%s IP=%s CH=1 TX=8.5dBm\n",
+                  ap_ok ? "OK" : "FAIL", ssid.c_str(), WiFi.softAPIP().toString().c_str());
 
     g_dns.start(53, "*", ap_ip);
 
@@ -122,6 +137,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         touchActivity(millis());
 
         String json = "{";
+        json += "\"fw\":\"" + String(FW_VERSION) + "\",";
         json += "\"pin_required\":" + String(strlen(cfg_->setup_pin) > 0 ? "true" : "false") + ",";
         json += "\"cal_valid\":" + String(cfg_->cal_valid ? "true" : "false") + ",";
         json += "\"peers\":[";

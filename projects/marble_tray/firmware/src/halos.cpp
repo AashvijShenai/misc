@@ -186,6 +186,28 @@ void HaloEngine::renderSetupPortalCue(uint32_t now_ms, uint8_t live_slot_mask) {
     flushToStrip();
 }
 
+void HaloEngine::renderOtaProgress(uint8_t percent, bool in_quiet_hours) {
+    if (percent > 100) percent = 100;
+    float scale = in_quiet_hours ? 0.12f : 0.45f;
+    float exact_leds = (static_cast<float>(percent) / 100.0f) * static_cast<float>(LEDS_PER_RING);
+
+    for (uint8_t s = 0; s < NUM_SLOTS; ++s) {
+        for (uint8_t k = 0; k < LEDS_PER_RING; ++k) {
+            float fill = exact_leds - static_cast<float>(k);
+            if (fill < 0.0f) fill = 0.0f;
+            if (fill > 1.0f) fill = 1.0f;
+            float amp = scale * (0.08f + 0.92f * fill);
+            raw_linear_[s * LEDS_PER_RING + k] = {
+                gamma22(0.06f * amp),
+                gamma22(0.82f * amp),
+                gamma22(1.00f * amp)
+            };
+        }
+    }
+    applyCurrentCapAndGamma();
+    flushToStrip();
+}
+
 void HaloEngine::renderMultiPeerPresence(
     const TrayConfig& cfg,
     uint8_t local_mask,

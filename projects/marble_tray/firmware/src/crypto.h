@@ -10,13 +10,14 @@ static constexpr uint8_t FRAME_TYPE_ENCRYPTED_STATE = 0x01;
 static constexpr uint8_t FRAME_TYPE_PEER_PRESENCE   = 0x02;
 static constexpr size_t  ENCRYPTED_STATE_FRAME_LEN  = 44;
 
-// `/v2/mux` single-TLS multiplexed opcodes & envelope sizes (1..12 peers on 1 socket!)
+// `/v2/mux` single-TLS multiplexed opcodes & envelope sizes (1..8 peers on 1 socket!)
 static constexpr uint8_t MUX_OP_SUBSCRIBE           = 0x10;
 static constexpr uint8_t MUX_OP_STATE               = 0x11;
 static constexpr uint8_t MUX_OP_PRESENCE            = 0x12;
-static constexpr size_t  MUX_SUBSCRIBE_FRAME_LEN    = 54; // [0x10 | role(1) | room_raw(16) | ts_be32(4) | hmac(32)]
-static constexpr size_t  MUX_STATE_FRAME_LEN        = 61; // [0x11 | room_raw(16) | encrypted_frame(44)]
-static constexpr size_t  MUX_PRESENCE_FRAME_LEN     = 19; // [0x12 | room_raw(16) | peer_role(1) | online(1)]
+static constexpr uint8_t MUX_OP_OTA_CHECK           = 0x13; // [0x13] or [0x13 | room_raw(16)] -> trigger immediate OTA manifest check
+static constexpr size_t  MUX_SUBSCRIBE_FRAME_LEN    = 54;   // [0x10 | role(1) | room_raw(16) | ts_be32(4) | hmac(32)]
+static constexpr size_t  MUX_STATE_FRAME_LEN        = 61;   // [0x11 | room_raw(16) | encrypted_frame(44)]
+static constexpr size_t  MUX_PRESENCE_FRAME_LEN     = 19;   // [0x12 | room_raw(16) | peer_role(1) | online(1)]
 
 struct PlainTrayState {
     uint8_t  slot_mask;          // bits 0..2 = Left/Center/Right, bit 7 = sender in quiet hours

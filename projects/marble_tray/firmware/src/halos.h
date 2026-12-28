@@ -30,6 +30,7 @@ public:
 
     void renderBootCue(BootGestureResult boot_state, uint32_t now_ms);
     void renderSetupPortalCue(uint32_t now_ms, uint8_t live_slot_mask);
+    void renderOtaProgress(uint8_t percent, bool in_quiet_hours);
 
     // Solo Pebble 8-LED multi-effect renderer:
     //   - Supports 6 configurable modes: STEADY, SLOW_BREATHE, FAST_PULSE, ORBITAL_WAVE, DUAL_WAVE, SHIMMER

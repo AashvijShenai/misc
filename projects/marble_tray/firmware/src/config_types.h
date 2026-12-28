@@ -6,7 +6,10 @@
 
 namespace marble_tray {
 
-static constexpr uint8_t  NUM_SLOTS              = 1;   // v4.0 Solo Pebble: 1 weighted Ø 22 mm presence marble
+static constexpr const char* FW_VERSION          = "4.1.0";
+static constexpr const char* DEFAULT_RELAY_HOST  = "pebble.sparksnstrokes.com";
+
+static constexpr uint8_t  NUM_SLOTS              = 1;   // v4.1 Solo Pebble: 1 weighted Ø 22 mm presence marble
 static constexpr uint8_t  LEDS_PER_RING          = 8;   // Standard 8-Bit WS2812B 5050 ring (OD 32 mm / ID 18 mm)
 static constexpr uint8_t  TOTAL_LEDS             = NUM_SLOTS * LEDS_PER_RING;
 static constexpr uint8_t  ALL_SLOTS_MASK         = static_cast<uint8_t>((1u << NUM_SLOTS) - 1u); // 0x01

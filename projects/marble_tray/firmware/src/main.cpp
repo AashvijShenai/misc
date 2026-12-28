@@ -2,6 +2,7 @@
 
 #include "config_types.h"
 #include "halos.h"
+#include "ota_updater.h"
 #include "portal.h"
 #include "sensors.h"
 #include "storage.h"
@@ -19,6 +20,7 @@ QuickRollGestureDetector g_ping_gesture;
 HaloEngine               g_halos;
 SetupPortal              g_portal;
 CloudSyncClient          g_sync;
+OtaUpdater               g_ota;
 
 enum class RunMode : uint8_t {
     BOOT_WINDOW = 0,
@@ -28,6 +30,12 @@ enum class RunMode : uint8_t {
 
 RunMode  g_mode = RunMode::BOOT_WINDOW;
 uint32_t g_last_frame_ms = 0;
+
+void pauseSyncBeforeOtaDownload(void* ctx) {
+    if (ctx) {
+        static_cast<CloudSyncClient*>(ctx)->pauseSocketsForOta();
+    }
+}
 
 } // namespace
 
@@ -59,16 +67,18 @@ void loop() {
         auto res = g_boot_gesture.step(g_sensors.slotMask(), boot_btn, now_ms);
 
         if (res == marble_tray::BootGestureResult::ENTER_SETUP_AP) {
-            Serial.printf("[MarblePebble] Entering WPA2 Setup Portal (%s @ 192.168.4.1)\n",
-                          g_store.setupApSsid().c_str());
+            Serial.printf("[MarblePebble v%s] Entering WPA2 Setup Portal (%s @ 192.168.4.1)\n",
+                          FW_VERSION, g_store.setupApSsid().c_str());
             g_portal.begin(g_cfg, g_store, g_sensors);
             g_mode = RunMode::SETUP_AP;
             return;
         }
         if (res == marble_tray::BootGestureResult::NORMAL_SYNC) {
-            Serial.println("[MarblePebble] Boot window complete -> Starting E2EE Solo Pebble Sync");
+            Serial.printf("[MarblePebble v%s] Boot window complete -> Starting E2EE Solo Pebble Sync\n",
+                          FW_VERSION);
             g_ping_gesture.reset(g_sensors.slotMask());
             g_sync.begin(g_cfg, g_store);
+            g_ota.begin(now_ms);
             g_mode = RunMode::DAILY_SYNC;
             return;
         }
@@ -109,6 +119,15 @@ void loop() {
 
     uint8_t tx_ping = g_cfg.ping_gesture_enabled ? g_ping_gesture.pingSeq() : 0u;
     g_sync.loop(now_ms, cur_mask, quiet, local_phase, tx_ping);
+
+    // Anti-brick OTA rollback guard & periodic/push-triggered HTTPS OTA check
+    g_ota.stepRollbackGuard(now_ms, g_sync.hasVerifiedCloudSinceBoot());
+    if (g_sync.consumeOtaCheckRequest()) {
+        g_ota.requestImmediateCheck();
+    }
+    if (g_ota.isCheckDue(now_ms)) {
+        g_ota.checkAndApply(g_cfg, now_ms, quiet, g_halos, pauseSyncBeforeOtaDownload, &g_sync);
+    }
 
     if ((now_ms - g_last_frame_ms) >= 16) {
         g_last_frame_ms = now_ms;

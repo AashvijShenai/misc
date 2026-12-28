@@ -34,6 +34,8 @@ bool CloudSyncClient::begin(const TrayConfig& cfg, ConfigStore& store) {
     store_ = &store;
     boot_epoch_ = store.nextBootEpoch(0);
     epoch_ntp_upgraded_ = false;
+    cloud_verified_since_boot_ = false;
+    ota_check_requested_ = false;
 
     for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
         pool_[m] = MuxSocketSlot{};
@@ -78,7 +80,11 @@ bool CloudSyncClient::begin(const TrayConfig& cfg, ConfigStore& store) {
     g_sync_instance = this;
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
     WiFi.setAutoReconnect(true);
+#if !defined(TRAY_TARGET_ESP32DEV)
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
 #endif
     return any_ok;
 }
@@ -113,6 +119,26 @@ bool CloudSyncClient::isCloudOfflineLong(uint32_t now_ms) const {
         if (pool_[m].in_use && pool_[m].connected) return false;
     }
     return (now_ms - last_cloud_ok_ms_) >= OFFLINE_NOTICE_AFTER;
+}
+
+bool CloudSyncClient::consumeOtaCheckRequest() {
+    if (!ota_check_requested_) return false;
+    ota_check_requested_ = false;
+    return true;
+}
+
+void CloudSyncClient::pauseSocketsForOta() {
+    for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
+        if (!pool_[m].in_use) continue;
+#if defined(ARDUINO)
+        g_mux_ws[m].disconnect();
+#endif
+        pool_[m].connected = false;
+        pool_[m].connecting = false;
+        pool_[m].extra_rooms_subscribed = false;
+        pool_[m].last_attempt_ms = 0;
+        pool_[m].backoff_ms = 2000;
+    }
 }
 
 void CloudSyncClient::buildHaloView(uint32_t now_ms, uint8_t local_phase_q8, MultiPeerHaloView& out_view) const {
@@ -201,7 +227,22 @@ bool CloudSyncClient::ingestMuxBinaryFrame(
     uint32_t now_ms,
     uint8_t local_phase_q8
 ) {
-    if (!data || len < 19) return false;
+    if (!data || len < 1) return false;
+
+    // 0. Server-pushed immediate OTA manifest check (`[0x13]` broadcast or `[0x13 | room_raw(16)]` targeted)
+    if (data[0] == MUX_OP_OTA_CHECK) {
+        if (len == 1) {
+            ota_check_requested_ = true;
+            return true;
+        }
+        if (len == 17 && findPeerByRoomRaw(&data[1]) >= 0) {
+            ota_check_requested_ = true;
+            return true;
+        }
+        return false;
+    }
+
+    if (len < 19) return false;
 
     // 1. `/v2/mux` Routed Encrypted State Envelope (`0x11 | room_raw(16) | encrypted_frame(44)` = 61B)
     if (data[0] == MUX_OP_STATE && len == MUX_STATE_FRAME_LEN) {
@@ -247,6 +288,9 @@ void CloudSyncClient::stepWifi(uint32_t now_ms) {
 
     if (strlen(ssid) > 0) {
         WiFi.begin(ssid, pass);
+#if !defined(TRAY_TARGET_ESP32DEV)
+        WiFi.setTxPower(WIFI_POWER_8_5dBm);
+#endif
     }
 #else
     (void)now_ms;
@@ -265,11 +309,18 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
         return;
     }
 
-    char headers[230];
+    char headers[340];
     snprintf(
         headers, sizeof(headers),
-        "X-Tray-Mux-Room: %s\r\nX-Tray-Mux-Role: %c\r\nX-Tray-Timestamp: %u\r\nX-Tray-Auth: %s",
-        pr0.room_hex, prof0.role, static_cast<unsigned int>(now_utc), sig_hex
+        "X-Tray-Mux-Room: %s\r\n"
+        "X-Tray-Mux-Role: %c\r\n"
+        "X-Tray-Timestamp: %u\r\n"
+        "X-Tray-Auth: %s\r\n"
+        "X-Tray-FW: %s\r\n"
+        "X-Tray-RSSI: %d\r\n"
+        "X-Tray-Uptime: %u",
+        pr0.room_hex, prof0.role, static_cast<unsigned int>(now_utc), sig_hex,
+        FW_VERSION, static_cast<int>(WiFi.RSSI()), static_cast<unsigned int>(now_ms / 1000u)
     );
 
     WebSocketsClient& ws = g_mux_ws[mux_idx];
@@ -291,6 +342,7 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
                 slot.fail_streak            = 0;
                 slot.last_ping_ms           = t_ms;
                 g_sync_instance->last_cloud_ok_ms_ = t_ms;
+                g_sync_instance->cloud_verified_since_boot_ = true;
                 for (uint8_t p = 0; p < MAX_PEERS_CAPACITY; ++p) {
                     if (g_sync_instance->rt_[p].active && g_sync_instance->rt_[p].pool_idx == mux_idx) {
                         g_sync_instance->rt_[p].last_sent_wire_mask = 0xFF;
@@ -454,8 +506,10 @@ void CloudSyncClient::stepPeerHttpFallback(
                 );
             }
             last_cloud_ok_ms_ = now_ms;
+            cloud_verified_since_boot_ = true;
         } else if (code == 204) {
             last_cloud_ok_ms_ = now_ms;
+            cloud_verified_since_boot_ = true;
         }
         http.end();
     }
