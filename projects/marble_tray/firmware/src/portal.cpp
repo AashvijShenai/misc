@@ -78,45 +78,80 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
 
 #if defined(ARDUINO)
     last_activity_ms_ = millis();
+    last_sensor_ms_ = 0;
+
+    WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+        if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+            Serial.println("[Portal] Client joined SoftAP");
+        } else if (event == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) {
+            IPAddress ip(info.wifi_ap_staipassigned.ip.addr);
+            Serial.printf("[Portal] DHCP IP assigned: %s\n", ip.toString().c_str());
+        } else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
+            Serial.println("[Portal] Client left SoftAP");
+        }
+    });
+
     WiFi.persistent(false);
     WiFi.disconnect(true, true);
     WiFi.mode(WIFI_AP);
     delay(100);
     WiFi.setSleep(false);
 #if !defined(TRAY_TARGET_ESP32DEV)
-    // ESP32-C3 SuperMini LDO/ceramic antenna stability fix (default 19.5 dBm collapses RF on clones)
-    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+    // ESP32-C3 SuperMini LDO/ceramic antenna sweet spot (11 dBm = strong TCP, ~7x below 19.5 dBm droop cliff)
+    WiFi.setTxPower(WIFI_POWER_11dBm);
 #endif
 
     std::string ssid = store.setupApSsid();
     bool ap_ok = WiFi.softAP(ssid.c_str(), cfg.ap_password, 1, 0, 4);
     delay(150);
-
-    IPAddress ap_ip(192, 168, 4, 1);
-    IPAddress subnet(255, 255, 255, 0);
-    WiFi.softAPConfig(ap_ip, ap_ip, subnet);
 #if !defined(TRAY_TARGET_ESP32DEV)
-    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+    WiFi.setTxPower(WIFI_POWER_11dBm);
 #endif
-    Serial.printf("[Portal] SoftAP=%s SSID=%s IP=%s CH=1 TX=8.5dBm\n",
-                  ap_ok ? "OK" : "FAIL", ssid.c_str(), WiFi.softAPIP().toString().c_str());
+    IPAddress ap_ip = WiFi.softAPIP();
+    Serial.printf("[Portal] SoftAP=%s SSID=%s IP=%s CH=1 TX=11dBm\n",
+                  ap_ok ? "OK" : "FAIL", ssid.c_str(), ap_ip.toString().c_str());
 
+    g_dns.setTTL(60);
+    g_dns.setErrorReplyCode(DNSReplyCode::NoError);
     g_dns.start(53, "*", ap_ip);
 
     const char* header_keys[] = {"X-Setup-Pin"};
     g_http.collectHeaders(header_keys, 1);
 
-    g_http.on("/", HTTP_GET, [this]() {
+    auto servePortalRoot = [this]() {
         touchActivity(millis());
+        Serial.printf("[HTTP] GET %s -> 200 portal HTML\n", g_http.uri().c_str());
         g_http.sendHeader("Cache-Control", "no-store");
-        g_http.send(200, "text/html", SETUP_PORTAL_HTML);
-    });
+        g_http.send_P(200, "text/html", SETUP_PORTAL_HTML);
+    };
 
-    g_http.onNotFound([this]() {
+    auto redirectToPortal = [this]() {
         touchActivity(millis());
+        Serial.printf("[HTTP] %s -> 302 captive redirect\n", g_http.uri().c_str());
+        g_http.sendHeader("Cache-Control", "no-store");
         g_http.sendHeader("Location", "http://192.168.4.1/", true);
         g_http.send(302, "text/plain", "");
+    };
+
+    g_http.on("/", HTTP_GET, servePortalRoot);
+    g_http.on("/favicon.ico", HTTP_GET, [this]() {
+        touchActivity(millis());
+        g_http.send(204, "text/plain", "");
     });
+
+    // Explicit Android, iOS, macOS, and Windows captive-portal detection endpoints
+    g_http.on("/generate_204", HTTP_GET, redirectToPortal);
+    g_http.on("/gen_204", HTTP_GET, redirectToPortal);
+    g_http.on("/hotspot-detect.html", HTTP_GET, redirectToPortal);
+    g_http.on("/library/test/success.html", HTTP_GET, redirectToPortal);
+    g_http.on("/connecttest.txt", HTTP_GET, redirectToPortal);
+    g_http.on("/ncsi.txt", HTTP_GET, redirectToPortal);
+    g_http.on("/fwlink", HTTP_GET, redirectToPortal);
+    g_http.on("/redirect", HTTP_GET, redirectToPortal);
+    g_http.on("/canonical.html", HTTP_GET, redirectToPortal);
+    g_http.on("/success.txt", HTTP_GET, redirectToPortal);
+
+    g_http.onNotFound(redirectToPortal);
 
     g_http.on("/api/live", HTTP_GET, [this]() {
         char buf[160];
@@ -455,8 +490,12 @@ bool SetupPortal::loop(uint32_t now_ms, HaloEngine& halos) {
 #if defined(ARDUINO)
     g_dns.processNextRequest();
     g_http.handleClient();
-    sensors_->pollHardware(now_ms);
-    halos.renderSetupPortalCue(now_ms, sensors_->slotMask());
+
+    if (last_sensor_ms_ == 0 || (now_ms - last_sensor_ms_) >= 100) {
+        last_sensor_ms_ = now_ms;
+        sensors_->pollHardware(now_ms);
+        halos.renderSetupPortalCue(now_ms, sensors_->slotMask());
+    }
 
     if (reboot_at_ms_ != 0 && now_ms >= reboot_at_ms_) {
         WiFi.softAPdisconnect(true);

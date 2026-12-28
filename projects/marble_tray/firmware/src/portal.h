@@ -22,6 +22,7 @@ private:
     ConfigStore*     store_   = nullptr;
     HallSensorArray* sensors_ = nullptr;
     uint32_t         last_activity_ms_ = 0;
+    uint32_t         last_sensor_ms_   = 0;
     uint32_t         reboot_at_ms_     = 0;
     bool             active_           = false;
 };

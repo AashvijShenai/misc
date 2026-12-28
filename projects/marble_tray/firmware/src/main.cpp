@@ -92,11 +92,9 @@ void loop() {
     }
 
     if (g_mode == RunMode::SETUP_AP) {
-        if ((now_ms - g_last_frame_ms) >= 20) {
-            g_last_frame_ms = now_ms;
-            g_portal.loop(now_ms, g_halos);
-        }
-        delay(2);
+        // Pump DNS & HTTP continuously (< 1 ms latency); SetupPortal internally paces Hall/LEDs at 100 ms
+        g_portal.loop(now_ms, g_halos);
+        delay(1);
         return;
     }
 
