@@ -35,6 +35,7 @@ bool CloudSyncClient::begin(const TrayConfig& cfg, ConfigStore& store) {
     boot_epoch_ = store.nextBootEpoch(0);
     epoch_ntp_upgraded_ = false;
     cloud_verified_since_boot_ = false;
+    connect_bloom_pending_ = false;
     ota_check_requested_ = false;
 
     for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
@@ -121,6 +122,12 @@ bool CloudSyncClient::isCloudOfflineLong(uint32_t now_ms) const {
     return static_cast<int32_t>(now_ms - last_cloud_ok_ms_) >= static_cast<int32_t>(OFFLINE_NOTICE_AFTER);
 }
 
+bool CloudSyncClient::consumeConnectBloomEvent() {
+    if (!connect_bloom_pending_) return false;
+    connect_bloom_pending_ = false;
+    return true;
+}
+
 bool CloudSyncClient::consumeOtaCheckRequest() {
     if (!ota_check_requested_) return false;
     ota_check_requested_ = false;
@@ -157,11 +164,13 @@ void CloudSyncClient::buildHaloView(uint32_t now_ms, uint8_t local_phase_q8, Mul
         out_view.active_slot_mask[p] = expired ? 0 : rt_[p].remote_slot_mask;
         if (rt_[p].remote_ping_until_ms != 0 && static_cast<int32_t>(rt_[p].remote_ping_until_ms - now_ms) > 0) {
             out_view.ping_active[p] = true;
+            out_view.ping_is_hug[p] = rt_[p].remote_ping_is_hug;
             out_view.ping_elapsed_ms[p] = (static_cast<int32_t>(now_ms - rt_[p].remote_ping_start_ms) > 0)
                 ? (now_ms - rt_[p].remote_ping_start_ms)
                 : 0u;
         } else {
             out_view.ping_active[p] = false;
+            out_view.ping_is_hug[p] = false;
             out_view.ping_elapsed_ms[p] = 0;
         }
 
@@ -202,15 +211,17 @@ bool CloudSyncClient::ingestPeerDirectFrame(
         }
         pr.remote_slot_mask = static_cast<uint8_t>(pt.slot_mask & ALL_SLOTS_MASK);
         uint8_t rx_ping = static_cast<uint8_t>((pt.slot_mask >> 3) & 0x07u);
+        bool rx_hug = (pt.slot_mask & 0x40u) != 0;
         if (!pr.has_remote_ping) {
-            // Baseline ping counter on first frame after boot so historical snapshots never false-trigger
+            // Baseline gesture counter on first frame after boot so historical snapshots never false-trigger
             pr.last_remote_ping = rx_ping;
             pr.has_remote_ping = true;
         } else if (rx_ping != pr.last_remote_ping) {
             pr.last_remote_ping = rx_ping;
             if (rx_ping != 0) {
+                pr.remote_ping_is_hug   = rx_hug;
                 pr.remote_ping_start_ms = now_ms;
-                pr.remote_ping_until_ms = now_ms + REMOTE_PING_DURATION_MS;
+                pr.remote_ping_until_ms = now_ms + (rx_hug ? REMOTE_HUG_DURATION_MS : REMOTE_PING_DURATION_MS);
             }
         }
         pr.remote_rx_ms = now_ms;
@@ -344,6 +355,9 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
                 slot.fail_streak            = 0;
                 slot.last_ping_ms           = t_ms;
                 g_sync_instance->last_cloud_ok_ms_ = t_ms;
+                if (!g_sync_instance->cloud_verified_since_boot_) {
+                    g_sync_instance->connect_bloom_pending_ = true;
+                }
                 g_sync_instance->cloud_verified_since_boot_ = true;
                 for (uint8_t p = 0; p < MAX_PEERS_CAPACITY; ++p) {
                     if (g_sync_instance->rt_[p].active && g_sync_instance->rt_[p].pool_idx == mux_idx) {
@@ -418,7 +432,7 @@ void CloudSyncClient::sendPeerMuxState(
     if (pr.pool_idx >= MAX_POOLED_MUX_SOCKETS || !pool_[pr.pool_idx].connected) return;
 
     PlainTrayState st{
-        static_cast<uint8_t>((wire_mask & 0x3Fu) | (quiet ? 0x80u : 0x00u)),
+        static_cast<uint8_t>((wire_mask & 0x7Fu) | (quiet ? 0x80u : 0x00u)),
         local_phase_q8,
         now_utc
     };
@@ -464,7 +478,7 @@ void CloudSyncClient::stepPeerHttpFallback(
 
     if (wire_mask != pr.last_sent_wire_mask) {
         PlainTrayState st{
-            static_cast<uint8_t>((wire_mask & 0x3Fu) | (quiet ? 0x80u : 0x00u)),
+            static_cast<uint8_t>((wire_mask & 0x7Fu) | (quiet ? 0x80u : 0x00u)),
             local_phase_q8,
             now_utc
         };
@@ -525,7 +539,8 @@ void CloudSyncClient::loop(
     uint8_t raw_local_slot_mask,
     bool in_quiet_hours,
     uint8_t local_phase_q8,
-    uint8_t local_ping_seq
+    uint8_t local_ping_seq,
+    bool local_ping_is_hug
 ) {
     if (!cfg_ || !cfg_->hasAnyPairedPeer()) return;
 
@@ -583,7 +598,8 @@ void CloudSyncClient::loop(
         if (!rt_[p].active) continue;
         uint8_t eff_mask = cfg_->effectiveLocalMaskForPeer(p, raw_local_slot_mask);
         uint8_t peer_ping = ((cfg_->slot_peer_mask[0] >> p) & 0x01u) ? local_ping_seq : 0u;
-        uint8_t wire_mask = encodeWireMask(eff_mask, peer_ping);
+        bool peer_hug = (peer_ping != 0) && local_ping_is_hug;
+        uint8_t wire_mask = encodeWireMask(eff_mask, peer_ping, peer_hug);
         uint8_t m = rt_[p].pool_idx;
         if (m < MAX_POOLED_MUX_SOCKETS && pool_[m].connected) {
             if (wire_mask != rt_[p].last_sent_wire_mask ||
@@ -605,14 +621,15 @@ void CloudSyncClient::loop(
                 http_rr_peer_ = static_cast<uint8_t>((p + 1) % MAX_PEERS_CAPACITY);
                 uint8_t eff_mask = cfg_->effectiveLocalMaskForPeer(p, raw_local_slot_mask);
                 uint8_t peer_ping = ((cfg_->slot_peer_mask[0] >> p) & 0x01u) ? local_ping_seq : 0u;
-                uint8_t wire_mask = encodeWireMask(eff_mask, peer_ping);
+                bool peer_hug = (peer_ping != 0) && local_ping_is_hug;
+                uint8_t wire_mask = encodeWireMask(eff_mask, peer_ping, peer_hug);
                 stepPeerHttpFallback(p, now_ms, now_utc, wire_mask, in_quiet_hours, local_phase_q8);
                 break;
             }
         }
     }
 #else
-    (void)now_ms; (void)raw_local_slot_mask; (void)in_quiet_hours; (void)local_phase_q8; (void)local_ping_seq;
+    (void)now_ms; (void)raw_local_slot_mask; (void)in_quiet_hours; (void)local_phase_q8; (void)local_ping_seq; (void)local_ping_is_hug;
 #endif
 }
 

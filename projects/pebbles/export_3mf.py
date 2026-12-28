@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export Bambu Lab A1 `.3mf` plate project for `marble_tray`."""
+"""Export Bambu Lab A1 `.3mf` plate project for `pebbles`."""
 
 import os
 import sys
@@ -70,14 +70,14 @@ PLATES = [
 
 def main() -> None:
     pack_bambu_3mf(
-        namespace_tag="marble_tray.v40",
-        title="Paired Presence Pebble (v4.0 Solo 8-Bit) — Bambu Lab A1 Project",
+        namespace_tag="pebbles.v42",
+        title="Paired Presence Pebbles (v4.2 Solo 8-Bit) — Bambu Lab A1 Project",
         subtitle="3 Plates (122x114mm Ivory Deck + Walnut Plinth + Optional Test Sphere) | 0 Supports",
         filaments=FILAMENTS,
         part_specs=PART_SPECS,
         plate_defs=PLATES,
         parts_dir=PROJECT_DIR,
-        out_3mf=os.path.join(PROJECT_DIR, "marble_tray_a1_plates.3mf"),
+        out_3mf=os.path.join(PROJECT_DIR, "pebbles_a1_plates.3mf"),
         out_sheet=os.path.join(PROJECT_DIR, "previews", "a1_3mf_plates_sheet.png"),
     )
 

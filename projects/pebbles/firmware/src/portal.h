@@ -35,6 +35,15 @@ private:
     uint32_t         last_sensor_ms_   = 0;
     uint32_t         reboot_at_ms_     = 0;
     bool             active_           = false;
+
+    // Live 5-second hardware lighting / quirk preview state inside Setup Mode
+    bool             preview_active_   = false;
+    bool             preview_is_quirk_ = false;
+    uint8_t          preview_id_       = 0;
+    uint8_t          preview_rgb_[3]   = {255, 132, 66};
+    uint32_t         preview_start_ms_ = 0;
+    uint32_t         preview_until_ms_ = 0;
+    uint32_t         last_preview_ms_  = 0;
 };
 
 } // namespace marble_tray

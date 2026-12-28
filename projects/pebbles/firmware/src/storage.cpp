@@ -12,15 +12,15 @@
 namespace marble_tray {
 
 namespace {
-static constexpr uint32_t CFG_MAGIC = 0x4D545234; // "MTR4" (v4.0 Solo Pebble 8-Bit + Animation Modes schema)
-static constexpr char     NVS_NS[]  = "mtray_v4";
+static constexpr uint32_t CFG_MAGIC = 0x50454234; // "PEB4" (v4.2 Pebbles 8-friend + quirks schema)
+static constexpr char     NVS_NS[]  = "pebble_v4";
 } // namespace
 
 bool ConfigStore::begin() {
 #if defined(ARDUINO)
     uint64_t mac = ESP.getEfuseMac();
     uint16_t tail = static_cast<uint16_t>((mac >> 32) ^ (mac & 0xFFFFu));
-    snprintf(ap_ssid_, sizeof(ap_ssid_), "MarbleTray-%04X", tail);
+    snprintf(ap_ssid_, sizeof(ap_ssid_), "Pebble-%04X", tail);
 #endif
     return true;
 }
@@ -30,7 +30,7 @@ std::string ConfigStore::setupApSsid() const {
 }
 
 bool ConfigStore::load(TrayConfig& out_cfg) {
-    out_cfg.setDefaults("marble-setup-99");
+    out_cfg.setDefaults("pebble-setup-99");
 #if defined(ARDUINO)
     Preferences prefs;
     if (!prefs.begin(NVS_NS, true)) {
@@ -60,7 +60,7 @@ bool ConfigStore::load(TrayConfig& out_cfg) {
         out_cfg.slot_label[s][sizeof(out_cfg.slot_label[s]) - 1] = '\0';
     }
     if (strlen(out_cfg.ap_password) < 8) {
-        snprintf(out_cfg.ap_password, sizeof(out_cfg.ap_password), "marble-setup-99");
+        snprintf(out_cfg.ap_password, sizeof(out_cfg.ap_password), "pebble-setup-99");
     }
     return ok;
 #else

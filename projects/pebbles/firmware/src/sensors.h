@@ -6,10 +6,16 @@
 namespace marble_tray {
 
 enum class BootGestureResult : uint8_t {
-    IN_PROGRESS       = 0, // Still inside 5s boot window (or waiting for 2nd-beat marble roll-back)
-    AWAITING_LIFT_CUE = 1, // Marble active -> flash emerald, waiting for user to roll marble back!
-    NORMAL_SYNC       = 2, // Proceed to normal daily zero-port cloud sync
-    ENTER_SETUP_AP    = 3, // Confirmed 2-beat gesture (or unprovisioned / BOOT button held) -> launch WPA2 Setup AP
+    IN_PROGRESS       = 0,
+    AWAITING_LIFT_CUE = 1,
+    NORMAL_SYNC       = 2,
+    ENTER_SETUP_AP    = 3,
+};
+
+enum class RollGestureEvent : uint8_t {
+    NONE        = 0,
+    DOUBLE_PING = 1, // 2 rolls onto the glowing ring within 2.8s -> Ping Ripple
+    TRIPLE_HUG  = 2, // 3 rolls onto the glowing ring within 4.2s -> Apricot-Rose-Lavender Hug Aurora
 };
 
 class HallSensorArray {
@@ -17,10 +23,7 @@ public:
     void begin(const TrayConfig& cfg);
     void applyCalibration(const TrayConfig& cfg);
 
-    // Hardware poll (16x oversampled trimmed-mean eFuse-calibrated mV on ESP32-C3)
     void pollHardware(uint32_t now_ms);
-
-    // Pure sample injection entry point (used by pollHardware and native host unit tests)
     void updateFromMillivolts(const uint16_t raw_mv[NUM_SLOTS], uint32_t now_ms);
 
     uint8_t  slotMask() const { return committed_mask_; }
@@ -43,10 +46,9 @@ private:
     bool     seeded_ = false;
 };
 
-// Power-cut-safe two-beat Solo Marble Boot Gesture detector:
-//   Beat 1 (0..5000ms): Roll the marble into the Front Active Nest (`mask == ALL_SLOTS_MASK` >= 400ms).
-//   Beat 2 (next 3500ms): Ring flashes emerald; roll the marble back to Rear Home (`mask != ALL_SLOTS_MASK` >= 250ms) -> ENTER_SETUP_AP!
-//   If the marble simply sat untouched through a power cut -> resumes NORMAL_SYNC automatically.
+// Power-cut-safe two-beat Setup Unlock:
+//   Beat 1 (0..5000ms): Move stone onto the glowing ring (>= 400ms).
+//   Beat 2 (next 3500ms): Ring flashes green; move stone away (>= 250ms) -> ENTER_SETUP_AP!
 class BootGestureDetector {
 public:
     void begin(uint32_t boot_ms, bool unprovisioned, bool boot_btn_pressed);
@@ -63,25 +65,29 @@ private:
     BootGestureResult final_result_ = BootGestureResult::NORMAL_SYNC;
 };
 
-// Quick Double-Roll Ping Gesture detector for Solo Pebble:
-//   Rolling the marble forward -> back -> forward within `DOUBLE_ROLL_WINDOW_MS` (2800ms)
-//   increments `pingSeq()` (`1..7`, wrapping cleanly) to send a playful ripple ping to your friend!
+// Detects both Double-Roll (Ping Ripple) and Triple-Roll (Warm Hug Aurora):
+//   - 2 active entries within 2.8s -> DOUBLE_PING (emitted after 950ms settle if no 3rd entry arrives, OR immediately on 3rd!)
+//   - 3 active entries within 4.2s -> TRIPLE_HUG immediately!
 class QuickRollGestureDetector {
 public:
     static constexpr uint32_t DOUBLE_ROLL_WINDOW_MS = 2800;
+    static constexpr uint32_t TRIPLE_SETTLE_MS      = 950;
     static constexpr uint32_t PING_COOLDOWN_MS      = 4000;
 
     void reset(uint8_t initial_mask = 0);
-    // Returns true on the exact frame a new double-roll ping triggers.
-    bool step(uint8_t current_slot_mask, uint32_t now_ms);
-    uint8_t pingSeq() const { return ping_seq_; }
+    RollGestureEvent step(uint8_t current_slot_mask, uint32_t now_ms);
+
+    uint8_t gestureSeq() const { return gesture_seq_; }      // 1..7 (0 before first gesture)
+    bool    lastWasHug() const { return last_was_hug_; }     // Encoded in bit 6 of PlainTrayState::slot_mask
 
 private:
     bool     prev_active_     = false;
-    bool     armed_from_roll_ = false;
+    uint8_t  rise_count_      = 0;
+    uint32_t first_rise_ms_   = 0;
     uint32_t last_rise_ms_    = 0;
-    uint32_t last_ping_ms_    = 0;
-    uint8_t  ping_seq_        = 0;
+    uint32_t last_emit_ms_    = 0;
+    uint8_t  gesture_seq_     = 0;
+    bool     last_was_hug_    = false;
 };
 
 } // namespace marble_tray

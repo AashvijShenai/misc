@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates a high-resolution, labeled 3D Exploded Assembly Diagram (`previews/exploded_diagram.png`)
-and Physically Ray-Traced Subsurface Studio Render (`previews/studio_render.png`) for `projects/marble_tray/`
+and Physically Ray-Traced Subsurface Studio Render (`previews/studio_render.png`) for `projects/pebbles/`
 (Iteration 4.0 — Solo Pebble 8-Bit Edition).
 """
 

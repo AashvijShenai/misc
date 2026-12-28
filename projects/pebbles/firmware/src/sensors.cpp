@@ -10,14 +10,14 @@
 namespace marble_tray {
 
 namespace {
-static constexpr uint32_t DEBOUNCE_MS          = 180; // Crisp tactile response for quick double-roll gestures
+static constexpr uint32_t DEBOUNCE_MS          = 180;
 static constexpr float    HYST_ON_RATIO        = 0.62f;
 static constexpr float    HYST_OFF_RATIO       = 0.36f;
 static constexpr float    DRIFT_SAFE_ZONE      = 0.18f;
-static constexpr float    MIN_ABS_SPAN_MV      = 75.0f; // Minimum 75mV full-scale swing safety floor
-static constexpr float    UNCAL_TRIGGER_ON_MV  = 95.0f; // Polarity-agnostic pre-calibration threshold
+static constexpr float    MIN_ABS_SPAN_MV      = 75.0f;
+static constexpr float    UNCAL_TRIGGER_ON_MV  = 95.0f;
 static constexpr float    UNCAL_TRIGGER_OFF_MV = 55.0f;
-static constexpr float    DRIFT_SLEW_MV_PER_S  = 0.06f; // Tracks slow 24C->36C ambient drift, never marbles
+static constexpr float    DRIFT_SLEW_MV_PER_S  = 0.06f;
 } // namespace
 
 void HallSensorArray::begin(const TrayConfig& cfg) {
@@ -49,7 +49,6 @@ void HallSensorArray::pollHardware(uint32_t now_ms) {
 #if defined(ARDUINO)
     uint16_t mv[NUM_SLOTS] = {};
     for (uint8_t ch = 0; ch < NUM_SLOTS; ++ch) {
-        // 16x oversample + drop 2 lowest & 2 highest samples to reject Wi-Fi TX spikes
         uint16_t samples[16];
         for (int k = 0; k < 16; ++k) {
             samples[k] = static_cast<uint16_t>(analogReadMilliVolts(PIN_HALL_PINS[ch]));
@@ -147,7 +146,6 @@ BootGestureResult BootGestureDetector::step(uint8_t current_slot_mask, bool boot
     }
 
     if (!in_lift_phase_) {
-        // Beat 1: Look for marble rolled into Front Active Nest during [0, 5000ms]
         if ((current_slot_mask & ALL_SLOTS_MASK) == ALL_SLOTS_MASK) {
             if (all_active_since_ms_ == 0) {
                 all_active_since_ms_ = (now_ms == 0) ? 1 : now_ms;
@@ -169,7 +167,6 @@ BootGestureResult BootGestureDetector::step(uint8_t current_slot_mask, bool boot
         return BootGestureResult::IN_PROGRESS;
     }
 
-    // Beat 2: Ring flashes emerald for 3.5s -> user rolls marble back to Rear Home to prove human intent!
     if ((current_slot_mask & ALL_SLOTS_MASK) != ALL_SLOTS_MASK) {
         if (lift_since_ms_ == 0) {
             lift_since_ms_ = (now_ms == 0) ? 1 : now_ms;
@@ -192,39 +189,66 @@ BootGestureResult BootGestureDetector::step(uint8_t current_slot_mask, bool boot
 }
 
 void QuickRollGestureDetector::reset(uint8_t initial_mask) {
-    prev_active_     = (initial_mask & 0x01u) != 0;
-    armed_from_roll_ = false;
-    last_rise_ms_    = 0;
-    last_ping_ms_    = 0;
-    ping_seq_        = 0;
+    prev_active_   = (initial_mask & 0x01u) != 0;
+    rise_count_    = 0;
+    first_rise_ms_ = 0;
+    last_rise_ms_  = 0;
+    last_emit_ms_  = 0;
+    gesture_seq_   = 0;
+    last_was_hug_  = false;
 }
 
-bool QuickRollGestureDetector::step(uint8_t current_slot_mask, uint32_t now_ms) {
+RollGestureEvent QuickRollGestureDetector::step(uint8_t current_slot_mask, uint32_t now_ms) {
     bool active = (current_slot_mask & 0x01u) != 0;
-    bool triggered = false;
+    bool cooldown_ok = (last_emit_ms_ == 0) ||
+                       (static_cast<int32_t>(now_ms - last_emit_ms_) >= static_cast<int32_t>(PING_COOLDOWN_MS));
 
     if (active && !prev_active_) {
-        bool within_window = armed_from_roll_ && (now_ms >= last_rise_ms_) &&
-                             ((now_ms - last_rise_ms_) <= DOUBLE_ROLL_WINDOW_MS);
-        bool cooldown_ok = (last_ping_ms_ == 0) || (now_ms >= last_ping_ms_ + PING_COOLDOWN_MS);
-
-        if (within_window && cooldown_ok) {
-            // Advance 3-bit ping sequence (`1..7`, skipping 0 so any non-zero change is unmistakable)
-            ping_seq_ = static_cast<uint8_t>((ping_seq_ % 7u) + 1u);
-            last_ping_ms_ = now_ms;
-            armed_from_roll_ = false;
-            triggered = true;
+        if (!cooldown_ok) {
+            rise_count_ = 0;
+        } else if (rise_count_ == 0 ||
+                   static_cast<int32_t>(now_ms - first_rise_ms_) > static_cast<int32_t>(DOUBLE_ROLL_WINDOW_MS + 1400u)) {
+            rise_count_ = 1;
+            first_rise_ms_ = now_ms;
+            last_rise_ms_ = now_ms;
+        } else if (rise_count_ == 1 &&
+                   static_cast<int32_t>(now_ms - first_rise_ms_) <= static_cast<int32_t>(DOUBLE_ROLL_WINDOW_MS)) {
+            rise_count_ = 2;
+            last_rise_ms_ = now_ms;
+        } else if (rise_count_ == 2) {
+            // 3rd quick roll -> immediately emit Warm Hug Aurora!
+            gesture_seq_ = static_cast<uint8_t>((gesture_seq_ % 7u) + 1u);
+            last_was_hug_ = true;
+            last_emit_ms_ = now_ms;
+            rise_count_ = 0;
+            prev_active_ = active;
+            return RollGestureEvent::TRIPLE_HUG;
         } else {
-            armed_from_roll_ = true;
+            rise_count_ = 1;
+            first_rise_ms_ = now_ms;
             last_rise_ms_ = now_ms;
         }
-    } else if (armed_from_roll_ && (now_ms >= last_rise_ms_) &&
-               ((now_ms - last_rise_ms_) > DOUBLE_ROLL_WINDOW_MS)) {
-        armed_from_roll_ = false;
     }
 
     prev_active_ = active;
-    return triggered;
+
+    // If 2nd roll settled for 950ms without a 3rd roll -> emit Double-Roll Ping Ripple!
+    if (rise_count_ == 2 &&
+        static_cast<int32_t>(now_ms - last_rise_ms_) >= static_cast<int32_t>(TRIPLE_SETTLE_MS)) {
+        gesture_seq_ = static_cast<uint8_t>((gesture_seq_ % 7u) + 1u);
+        last_was_hug_ = false;
+        last_emit_ms_ = now_ms;
+        rise_count_ = 0;
+        return RollGestureEvent::DOUBLE_PING;
+    }
+
+    // Expire single armed roll after window
+    if (rise_count_ == 1 &&
+        static_cast<int32_t>(now_ms - first_rise_ms_) > static_cast<int32_t>(DOUBLE_ROLL_WINDOW_MS)) {
+        rise_count_ = 0;
+    }
+
+    return RollGestureEvent::NONE;
 }
 
 } // namespace marble_tray

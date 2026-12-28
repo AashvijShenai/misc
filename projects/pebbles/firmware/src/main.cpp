@@ -31,6 +31,9 @@ enum class RunMode : uint8_t {
 
 RunMode  g_mode = RunMode::BOOT_WINDOW;
 uint32_t g_last_frame_ms = 0;
+bool     g_was_in_quiet  = false;
+bool     g_sunrise_armed = false;
+uint8_t  g_prev_sync_mask = 0;
 
 const char* resetReasonStr(esp_reset_reason_t r) {
     switch (r) {
@@ -57,7 +60,7 @@ void setup() {
     Serial.begin(115200);
     delay(250);
     esp_reset_reason_t rr = esp_reset_reason();
-    Serial.printf("\n[MarblePebble v%s] Boot reset_reason=%s (%d)\n",
+    Serial.printf("\n[Pebble v%s] Boot reset_reason=%s (%d)\n",
                   FW_VERSION, resetReasonStr(rr), static_cast<int>(rr));
     g_store.begin();
     g_store.load(g_cfg);
@@ -85,16 +88,16 @@ void loop() {
         auto res = g_boot_gesture.step(g_sensors.slotMask(), boot_btn, now_ms);
 
         if (res == marble_tray::BootGestureResult::ENTER_SETUP_AP) {
-            Serial.printf("[MarblePebble v%s] Entering WPA2 Setup Portal (%s @ 192.168.4.1)\n",
+            Serial.printf("[Pebble v%s] Opening Setup Wi-Fi (%s @ 192.168.4.1)\n",
                           FW_VERSION, g_store.setupApSsid().c_str());
             g_portal.begin(g_cfg, g_store, g_sensors);
             g_mode = RunMode::SETUP_AP;
             return;
         }
         if (res == marble_tray::BootGestureResult::NORMAL_SYNC) {
-            Serial.printf("[MarblePebble v%s] Boot window complete -> Starting E2EE Solo Pebble Sync\n",
-                          FW_VERSION);
-            g_ping_gesture.reset(g_sensors.slotMask());
+            Serial.printf("[Pebble v%s] Boot complete -> Starting Pebble Sync\n", FW_VERSION);
+            g_prev_sync_mask = g_sensors.slotMask();
+            g_ping_gesture.reset(g_prev_sync_mask);
             g_sync.begin(g_cfg, g_store);
             g_ota.begin(now_ms);
             g_mode = RunMode::DAILY_SYNC;
@@ -110,19 +113,25 @@ void loop() {
     }
 
     if (g_mode == RunMode::SETUP_AP) {
-        // Pump DNS & HTTP continuously (< 1 ms latency); SetupPortal internally paces Hall/LEDs at 100 ms
+        // Pump DNS & HTTP continuously (< 1 ms latency); SetupPortal paces Hall & preview/LEDs internally
         g_portal.loop(now_ms, g_halos);
         delay(1);
         return;
     }
 
-    // DAILY_SYNC: Poll sensor, detect Quick Double-Roll Ping gesture & run 60 FPS 8-LED animation loop
+    // DAILY_SYNC: Poll sensor, detect Double-Roll Ping / Triple-Roll Hug, and run 60 FPS LED engine
     g_sensors.pollHardware(now_ms);
     uint8_t cur_mask = g_sensors.slotMask();
 
-    if (g_cfg.ping_gesture_enabled && g_ping_gesture.step(cur_mask, now_ms)) {
-        Serial.printf("[MarblePebble] Double-roll ping triggered (seq=%u)\n", g_ping_gesture.pingSeq());
-        g_halos.triggerLocalPingCue(now_ms);
+    if (g_cfg.ping_gesture_enabled) {
+        RollGestureEvent ge = g_ping_gesture.step(cur_mask, now_ms);
+        if (ge == RollGestureEvent::DOUBLE_PING) {
+            Serial.printf("[Pebble] Double-roll Ping triggered (seq=%u)\n", g_ping_gesture.gestureSeq());
+            g_halos.triggerLocalPingCue(now_ms, false);
+        } else if (ge == RollGestureEvent::TRIPLE_HUG) {
+            Serial.printf("[Pebble] Triple-roll Hug Aurora triggered (seq=%u)\n", g_ping_gesture.gestureSeq());
+            g_halos.triggerLocalPingCue(now_ms, true);
+        }
     }
 
     uint8_t local_phase = g_halos.localHeartbeatPhaseQ8(now_ms, g_cfg.heartbeat_bpm);
@@ -133,8 +142,26 @@ void loop() {
         g_sync.currentLocalHour()
     );
 
-    uint8_t tx_ping = g_cfg.ping_gesture_enabled ? g_ping_gesture.pingSeq() : 0u;
-    g_sync.loop(now_ms, cur_mask, quiet, local_phase, tx_ping);
+    // Arm soft morning sunrise greeting when Night Mode finishes
+    if (g_was_in_quiet && !quiet) {
+        g_sunrise_armed = true;
+    }
+    g_was_in_quiet = quiet;
+    if (g_sunrise_armed && ((g_prev_sync_mask & 0x01u) == 0) && ((cur_mask & 0x01u) != 0)) {
+        g_sunrise_armed = false;
+        g_halos.triggerSunriseGreeting(now_ms);
+    }
+    g_prev_sync_mask = cur_mask;
+
+    uint8_t tx_seq = g_cfg.ping_gesture_enabled ? g_ping_gesture.gestureSeq() : 0u;
+    bool    tx_hug = g_cfg.ping_gesture_enabled && g_ping_gesture.lastWasHug();
+    g_sync.loop(now_ms, cur_mask, quiet, local_phase, tx_seq, tx_hug);
+
+    // Play Apricot-Orange -> Lavender connection swirl the moment cloud sync comes online!
+    if (g_sync.consumeConnectBloomEvent()) {
+        Serial.println("[Pebble] Cloud connected -> Playing Apricot + Lavender welcome swirl");
+        g_halos.triggerConnectBloom(now_ms);
+    }
 
     // Anti-brick OTA rollback guard & periodic/push-triggered HTTPS OTA check
     g_ota.stepRollbackGuard(now_ms, g_sync.hasVerifiedCloudSinceBoot());

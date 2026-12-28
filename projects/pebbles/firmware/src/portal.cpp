@@ -142,6 +142,9 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
     sensors_ = &sensors;
     active_ = true;
     reboot_at_ms_ = 0;
+    preview_active_ = false;
+    preview_until_ms_ = 0;
+    last_preview_ms_ = 0;
 
 #if defined(ARDUINO)
     last_activity_ms_ = millis();
@@ -236,11 +239,13 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         g_http.send(200, "application/json", buf);
     });
 
-    // Read non-secret configuration for UI_ACTIVE_PEERS (2 active slots, 8 capacity)
+    // Read non-secret configuration for all 8 peer slots
     g_http.on("/api/config", HTTP_GET, [this]() {
         touchActivity(millis());
 
-        String json = "{";
+        String json;
+        json.reserve(1800);
+        json += "{";
         json += "\"fw\":\"" + String(FW_VERSION) + "\",";
         json += "\"pin_required\":" + String(strlen(cfg_->setup_pin) > 0 ? "true" : "false") + ",";
         json += "\"cal_valid\":" + String(cfg_->cal_valid ? "true" : "false") + ",";
@@ -309,11 +314,22 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         touchActivity(millis());
         if (!checkPinAuthorized()) return;
 
-        snprintf(cfg_->wifi_ssid1, sizeof(cfg_->wifi_ssid1), "%s", g_http.arg("ssid1").c_str());
+        // Validate Setup Wi-Fi password before mutating any config fields
+        String ap_pass = g_http.arg("ap_pass");
+        if (ap_pass.length() > 0 && ap_pass.length() < 8) {
+            g_http.send(400, "text/plain", "Setup Wi-Fi password must be at least 8 characters.");
+            return;
+        }
+
+        if (g_http.hasArg("ssid1")) {
+            snprintf(cfg_->wifi_ssid1, sizeof(cfg_->wifi_ssid1), "%s", g_http.arg("ssid1").c_str());
+        }
         if (g_http.arg("pass1").length() > 0) {
             snprintf(cfg_->wifi_pass1, sizeof(cfg_->wifi_pass1), "%s", g_http.arg("pass1").c_str());
         }
-        snprintf(cfg_->wifi_ssid2, sizeof(cfg_->wifi_ssid2), "%s", g_http.arg("ssid2").c_str());
+        if (g_http.hasArg("ssid2")) {
+            snprintf(cfg_->wifi_ssid2, sizeof(cfg_->wifi_ssid2), "%s", g_http.arg("ssid2").c_str());
+        }
         if (g_http.arg("pass2").length() > 0) {
             snprintf(cfg_->wifi_pass2, sizeof(cfg_->wifi_pass2), "%s", g_http.arg("pass2").c_str());
         }
@@ -326,38 +342,63 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             if (nk.length() > 0) {
                 snprintf(cfg_->peers[p].nickname, sizeof(cfg_->peers[p].nickname), "%s", nk.c_str());
             }
-            parseHexColor(g_http.arg(key_c), cfg_->peers[p].color_rgb);
+            if (g_http.hasArg(key_c)) {
+                parseHexColor(g_http.arg(key_c), cfg_->peers[p].color_rgb);
+            }
         }
 
-        parseHexColor(g_http.arg("c0"), cfg_->slot_rgb[0]);
-        parseHexColor(g_http.arg("ctog"), cfg_->together_rgb);
+        if (g_http.hasArg("c0")) parseHexColor(g_http.arg("c0"), cfg_->slot_rgb[0]);
+        if (g_http.hasArg("ctog")) parseHexColor(g_http.arg("ctog"), cfg_->together_rgb);
 
         if (g_http.arg("l0").length() > 0) {
             snprintf(cfg_->slot_label[0], sizeof(cfg_->slot_label[0]), "%s", g_http.arg("l0").c_str());
         }
 
-        int mv = g_http.arg("m0").toInt();
-        cfg_->slot_peer_mask[0] = static_cast<uint16_t>((mv > 0 && mv <= ALL_PEERS_MASK) ? mv : ALL_PEERS_MASK);
+        if (g_http.hasArg("m0")) {
+            int mv = g_http.arg("m0").toInt();
+            cfg_->slot_peer_mask[0] = static_cast<uint16_t>((mv > 0 && mv <= ALL_PEERS_MASK) ? mv : ALL_PEERS_MASK);
+        }
 
-        cfg_->heartbeat_bpm = static_cast<uint8_t>(constrain(g_http.arg("bpm").toInt(), 8, 30));
-        cfg_->day_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("day_bri").toInt(), 5, 100));
+        if (g_http.hasArg("bpm")) {
+            cfg_->heartbeat_bpm = static_cast<uint8_t>(constrain(g_http.arg("bpm").toInt(), 8, 30));
+        }
+        if (g_http.hasArg("day_bri")) {
+            cfg_->day_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("day_bri").toInt(), 5, 100));
+        }
 
         const int max_fx = static_cast<int>(HaloEffectMode::COUNT) - 1;
-        cfg_->local_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_loc").toInt(), 0, max_fx));
-        cfg_->peer_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_peer").toInt(), 0, max_fx));
-        cfg_->together_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_tog").toInt(), 0, max_fx));
-        cfg_->ping_gesture_enabled = (g_http.arg("ping_en") != "0");
+        if (g_http.hasArg("fx_loc")) {
+            cfg_->local_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_loc").toInt(), 0, max_fx));
+        }
+        if (g_http.hasArg("fx_peer")) {
+            cfg_->peer_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_peer").toInt(), 0, max_fx));
+        }
+        if (g_http.hasArg("fx_tog")) {
+            cfg_->together_effect = static_cast<uint8_t>(constrain(g_http.arg("fx_tog").toInt(), 0, max_fx));
+        }
+        if (g_http.hasArg("ping_en")) {
+            cfg_->ping_gesture_enabled = (g_http.arg("ping_en") != "0");
+        }
 
         if (g_http.arg("tz").length() > 0) {
             snprintf(cfg_->posix_tz, sizeof(cfg_->posix_tz), "%s", g_http.arg("tz").c_str());
         }
-        cfg_->quiet_enabled = (g_http.arg("q_en") == "1");
-        cfg_->quiet_start_hour = static_cast<uint8_t>(constrain(g_http.arg("q_start").toInt(), 0, 23));
-        cfg_->quiet_end_hour   = static_cast<uint8_t>(constrain(g_http.arg("q_end").toInt(), 0, 23));
-        cfg_->quiet_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("q_bri").toInt(), 1, 30));
-        cfg_->auto_rest_minutes = static_cast<uint16_t>(constrain(g_http.arg("rest_min").toInt(), 0, 1440));
+        if (g_http.hasArg("q_en")) {
+            cfg_->quiet_enabled = (g_http.arg("q_en") == "1");
+        }
+        if (g_http.hasArg("q_start")) {
+            cfg_->quiet_start_hour = static_cast<uint8_t>(constrain(g_http.arg("q_start").toInt(), 0, 23));
+        }
+        if (g_http.hasArg("q_end")) {
+            cfg_->quiet_end_hour = static_cast<uint8_t>(constrain(g_http.arg("q_end").toInt(), 0, 23));
+        }
+        if (g_http.hasArg("q_bri")) {
+            cfg_->quiet_brightness_pct = static_cast<uint8_t>(constrain(g_http.arg("q_bri").toInt(), 1, 30));
+        }
+        if (g_http.hasArg("rest_min")) {
+            cfg_->auto_rest_minutes = static_cast<uint16_t>(constrain(g_http.arg("rest_min").toInt(), 0, 1440));
+        }
 
-        String ap_pass = g_http.arg("ap_pass");
         if (ap_pass.length() >= 8) {
             snprintf(cfg_->ap_password, sizeof(cfg_->ap_password), "%s", ap_pass.c_str());
         }
@@ -372,10 +413,61 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         store_->save(*cfg_);
         if (g_http.arg("reboot") == "1") {
             reboot_at_ms_ = millis() + 800;
-            g_http.send(200, "text/plain", "Saved! Closing Setup AP and starting Solo Pebble encrypted sync...");
+            g_http.send(200, "text/plain", "Saved! Restarting your Pebble now...");
         } else {
-            g_http.send(200, "text/plain", "Configuration saved to NVS.");
+            g_http.send(200, "text/plain", "Settings saved.");
         }
+    });
+
+    // Live 5-second light style or quirk preview right on the physical 8-LED ring!
+    g_http.on("/api/preview", HTTP_POST, [this]() {
+        uint32_t t = millis();
+        touchActivity(t);
+        if (!checkPinAuthorized()) return;
+
+        uint8_t col[3] = {cfg_->slot_rgb[0][0], cfg_->slot_rgb[0][1], cfg_->slot_rgb[0][2]};
+        if (g_http.arg("color").length() == 7) {
+            parseHexColor(g_http.arg("color"), col);
+        }
+        memcpy(preview_rgb_, col, 3);
+
+        if (g_http.hasArg("quirk")) {
+            int q = g_http.arg("quirk").toInt();
+            if (q <= 0 || q >= static_cast<int>(HaloQuirk::COUNT)) {
+                g_http.send(400, "text/plain", "Unknown quirk id");
+                return;
+            }
+            preview_is_quirk_ = true;
+            preview_id_ = static_cast<uint8_t>(q);
+            uint32_t dur = 4500u;
+            if (q == static_cast<int>(HaloQuirk::CONNECT_BLOOM)) dur = 3400u;
+            else if (q == static_cast<int>(HaloQuirk::HUG_AURORA)) dur = 6000u;
+            else if (q == static_cast<int>(HaloQuirk::ARRIVAL_BLOOM)) dur = 2400u;
+            else if (q == static_cast<int>(HaloQuirk::EMBER_FADE)) dur = 2600u;
+            preview_start_ms_ = t;
+            preview_until_ms_ = t + dur;
+            preview_active_ = true;
+            g_http.send(200, "text/plain", "Previewing on your Pebble...");
+            return;
+        }
+
+        if (g_http.hasArg("fx")) {
+            int fx = g_http.arg("fx").toInt();
+            if (fx < 0 || fx >= static_cast<int>(HaloEffectMode::COUNT)) {
+                g_http.send(400, "text/plain", "Unknown effect id");
+                return;
+            }
+            preview_is_quirk_ = false;
+            preview_id_ = static_cast<uint8_t>(fx);
+            preview_start_ms_ = t;
+            preview_until_ms_ = t + 5000u;
+            preview_active_ = true;
+            g_http.send(200, "text/plain", "Previewing on your Pebble...");
+            return;
+        }
+
+        preview_active_ = false;
+        g_http.send(200, "text/plain", "Preview stopped.");
     });
 
     g_http.on("/api/calibrate", HTTP_POST, [this]() {
@@ -389,7 +481,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
                 cfg_->empty_mv[i] = sensors_->latestMillivolts(i);
             }
             store_->save(*cfg_);
-            g_http.send(200, "text/plain", "Empty baseline captured! Roll the steel sphere forward into the Active Nest and tap Capture Occupied.");
+            g_http.send(200, "text/plain", "Resting position saved! Now move the stone onto the glowing ring and tap Set Active.");
             return;
         }
         if (step == "occupied") {
@@ -397,7 +489,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
                 uint16_t occ = sensors_->latestMillivolts(i);
                 int diff = static_cast<int>(occ) - static_cast<int>(cfg_->empty_mv[i]);
                 if (abs(diff) < 60) {
-                    g_http.send(400, "text/plain", "Delta < 60mV — verify the Dia 22mm magnetic steel sphere & bias magnet are seated.");
+                    g_http.send(400, "text/plain", "Signal change was too small (< 60 mV) — make sure the steel stone is resting on the glowing ring.");
                     return;
                 }
                 cfg_->occupied_mv[i] = occ;
@@ -405,7 +497,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             cfg_->cal_valid = true;
             store_->save(*cfg_);
             sensors_->applyCalibration(*cfg_);
-            g_http.send(200, "text/plain", "Solo Pebble Hall sensor calibrated & saved!");
+            g_http.send(200, "text/plain", "Sensor calibrated and saved!");
             return;
         }
         g_http.send(400, "text/plain", "Unknown calibration step");
@@ -581,10 +673,28 @@ bool SetupPortal::loop(uint32_t now_ms, HaloEngine& halos) {
 
     // Re-read millis() AFTER handleClient() since HTTP handlers advance last_activity_ms_ = millis()!
     uint32_t cur_ms = millis();
+    if (preview_active_) {
+        if (static_cast<int32_t>(preview_until_ms_ - cur_ms) <= 0) {
+            preview_active_ = false;
+            last_sensor_ms_ = 0; // Immediately resume calm setup glow
+        } else if (last_preview_ms_ == 0 || static_cast<int32_t>(cur_ms - last_preview_ms_) >= 25) {
+            last_preview_ms_ = cur_ms;
+            uint32_t el = (static_cast<int32_t>(cur_ms - preview_start_ms_) > 0)
+                ? (cur_ms - preview_start_ms_) : 0u;
+            if (preview_is_quirk_) {
+                halos.renderPreviewQuirk(*cfg_, static_cast<HaloQuirk>(preview_id_), preview_rgb_, el);
+            } else {
+                halos.renderPreviewEffect(*cfg_, static_cast<HaloEffectMode>(preview_id_), preview_rgb_, el, cur_ms);
+            }
+        }
+    }
+
     if (last_sensor_ms_ == 0 || static_cast<int32_t>(cur_ms - last_sensor_ms_) >= 100) {
         last_sensor_ms_ = cur_ms;
         sensors_->pollHardware(cur_ms);
-        halos.renderSetupPortalCue(cur_ms, sensors_->slotMask());
+        if (!preview_active_) {
+            halos.renderSetupPortalCue(cur_ms, sensors_->slotMask());
+        }
     }
 
     if (reboot_at_ms_ != 0 && static_cast<int32_t>(cur_ms - reboot_at_ms_) >= 0) {

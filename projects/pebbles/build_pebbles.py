@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Parametric FreeCAD builder, printability auditor, Hall physics verifier & kinematic collision simulator
-for `marble_tray` (Iteration 4.0 — Solo Pebble 8-Bit Edition).
+for `pebbles` (Iteration 4.0 — Solo Pebble 8-Bit Edition).
 
 Key Architectural & Engineering Highlights (v4.0):
   1. Compact Palm-Sized Squircle Pebble (`122.0 x 114.0 x 22.0 mm`, R=20.0 mm corners):
