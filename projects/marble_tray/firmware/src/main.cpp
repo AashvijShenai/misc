@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_system.h>
 
 #include "config_types.h"
 #include "halos.h"
@@ -31,6 +32,19 @@ enum class RunMode : uint8_t {
 RunMode  g_mode = RunMode::BOOT_WINDOW;
 uint32_t g_last_frame_ms = 0;
 
+const char* resetReasonStr(esp_reset_reason_t r) {
+    switch (r) {
+        case ESP_RST_POWERON:  return "POWERON";
+        case ESP_RST_SW:       return "SW_RESET";
+        case ESP_RST_PANIC:    return "PANIC";
+        case ESP_RST_INT_WDT:  return "INT_WDT";
+        case ESP_RST_TASK_WDT: return "TASK_WDT";
+        case ESP_RST_WDT:      return "WDT";
+        case ESP_RST_BROWNOUT: return "BROWNOUT";
+        default:               return "OTHER";
+    }
+}
+
 void pauseSyncBeforeOtaDownload(void* ctx) {
     if (ctx) {
         static_cast<CloudSyncClient*>(ctx)->pauseSocketsForOta();
@@ -41,6 +55,10 @@ void pauseSyncBeforeOtaDownload(void* ctx) {
 
 void setup() {
     Serial.begin(115200);
+    delay(250);
+    esp_reset_reason_t rr = esp_reset_reason();
+    Serial.printf("\n[MarblePebble v%s] Boot reset_reason=%s (%d)\n",
+                  FW_VERSION, resetReasonStr(rr), static_cast<int>(rr));
     g_store.begin();
     g_store.load(g_cfg);
 

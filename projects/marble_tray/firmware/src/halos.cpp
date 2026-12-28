@@ -167,17 +167,18 @@ void HaloEngine::renderBootCue(BootGestureResult boot_state, uint32_t now_ms) {
 }
 
 void HaloEngine::renderSetupPortalCue(uint32_t now_ms, uint8_t live_slot_mask) {
-    float breath = 0.25f + 0.45f * (0.5f + 0.5f * sinf(now_ms * 0.0035f));
+    // Soft low-current (~25 mA) indigo-violet breathing leaves maximum 3.3V/5V headroom for SoftAP Wi-Fi bursts
+    float breath = 0.08f + 0.14f * (0.5f + 0.5f * sinf(now_ms * 0.0035f));
     for (uint8_t s = 0; s < NUM_SLOTS; ++s) {
         bool occupied = ((live_slot_mask >> s) & 0x01) != 0;
         for (uint8_t k = 0; k < LEDS_PER_RING; ++k) {
             if (occupied) {
-                raw_linear_[s * LEDS_PER_RING + k] = {gamma22(0.15f), gamma22(0.80f), gamma22(0.40f)};
+                raw_linear_[s * LEDS_PER_RING + k] = {gamma22(0.05f), gamma22(0.28f), gamma22(0.14f)};
             } else {
                 raw_linear_[s * LEDS_PER_RING + k] = {
-                    gamma22(0.28f * breath),
-                    gamma22(0.16f * breath),
-                    gamma22(0.85f * breath)
+                    gamma22(0.32f * breath),
+                    gamma22(0.18f * breath),
+                    gamma22(1.00f * breath)
                 };
             }
         }

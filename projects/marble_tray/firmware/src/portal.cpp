@@ -8,13 +8,14 @@
 
 #if defined(ARDUINO)
 #include <Arduino.h>
-#include <DNSServer.h>
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <WiFiUdp.h>
 
 namespace {
-DNSServer g_dns;
+WiFiUDP g_dns_udp;
+uint8_t g_ap_ip_bytes[4] = {192, 168, 4, 1};
 WebServer g_http(80);
 static constexpr uint32_t PORTAL_IDLE_TIMEOUT_MS = 15UL * 60UL * 1000UL;
 
@@ -52,6 +53,69 @@ bool constantTimePinEquals(const char* expected, const String& provided) {
 #endif
 
 namespace marble_tray {
+
+size_t buildCaptiveDnsResponse(
+    const uint8_t* req,
+    size_t req_len,
+    const uint8_t reply_ip[4],
+    uint8_t* out,
+    size_t out_cap
+) {
+    if (!req || !out || !reply_ip || req_len < 12 || out_cap < 512) return 0;
+
+    // Must be a standard DNS query (QR=0, Opcode=0) with at least 1 question
+    if ((req[2] & 0xF8u) != 0x00u) return 0;
+    uint16_t qdcount = static_cast<uint16_t>((req[4] << 8) | req[5]);
+    if (qdcount == 0) return 0;
+
+    // Walk QName labels with strict bounds checks (reject compression pointers or overlong names)
+    size_t pos = 12;
+    bool found_zero = false;
+    while (pos < req_len) {
+        uint8_t lab = req[pos];
+        if (lab == 0) {
+            ++pos;
+            found_zero = true;
+            break;
+        }
+        if ((lab & 0xC0u) != 0) return 0;
+        if (pos + 1 + lab >= req_len) return 0;
+        if ((pos - 12) + 1 + lab > 254) return 0;
+        pos += 1 + lab;
+    }
+    if (!found_zero || pos + 4 > req_len) return 0;
+
+    size_t q_end = pos + 4;
+    if (q_end + 16 > out_cap) return 0;
+
+    uint16_t qtype  = static_cast<uint16_t>((req[pos] << 8) | req[pos + 1]);
+    uint16_t qclass = static_cast<uint16_t>((req[pos + 2] << 8) | req[pos + 3]);
+    bool is_a_in = (qtype == 1u && qclass == 1u);
+
+    memcpy(out, req, q_end);
+    out[2]  = static_cast<uint8_t>(0x84u | (req[2] & 0x01u)); // QR=1, AA=1, preserve RD
+    out[3]  = 0x00u;                                          // NOERROR
+    out[4]  = 0x00u; out[5]  = 0x01u;                         // QDCount = 1
+    out[6]  = 0x00u; out[7]  = is_a_in ? 0x01u : 0x00u;       // ANCount = 1 (A/IN) or 0 (AAAA/HTTPS/other)
+    out[8]  = 0x00u; out[9]  = 0x00u;                         // NSCount = 0
+    out[10] = 0x00u; out[11] = 0x00u;                         // ARCount = 0 (cleanly strips EDNS0 OPT)
+
+    if (!is_a_in) {
+        return q_end;
+    }
+
+    uint8_t* ans = out + q_end;
+    ans[0]  = 0xC0u; ans[1]  = 0x0Cu; // Pointer to QName at offset 12
+    ans[2]  = 0x00u; ans[3]  = 0x01u; // Type A
+    ans[4]  = 0x00u; ans[5]  = 0x01u; // Class IN
+    ans[6]  = 0x00u; ans[7]  = 0x00u; ans[8] = 0x00u; ans[9] = 0x3Cu; // TTL 60s
+    ans[10] = 0x00u; ans[11] = 0x04u; // RDLength 4
+    ans[12] = reply_ip[0];
+    ans[13] = reply_ip[1];
+    ans[14] = reply_ip[2];
+    ans[15] = reply_ip[3];
+    return q_end + 16;
+}
 
 bool SetupPortal::checkPinAuthorized() {
 #if defined(ARDUINO)
@@ -97,23 +161,25 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
     delay(100);
     WiFi.setSleep(false);
 #if !defined(TRAY_TARGET_ESP32DEV)
-    // ESP32-C3 SuperMini LDO/ceramic antenna sweet spot (11 dBm = strong TCP, ~7x below 19.5 dBm droop cliff)
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    // ESP32-C3 SuperMini LDO/ceramic antenna stability clamp (8.5 dBm avoids LDO brownouts during bursts)
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #endif
 
     std::string ssid = store.setupApSsid();
     bool ap_ok = WiFi.softAP(ssid.c_str(), cfg.ap_password, 1, 0, 4);
     delay(150);
 #if !defined(TRAY_TARGET_ESP32DEV)
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #endif
     IPAddress ap_ip = WiFi.softAPIP();
-    Serial.printf("[Portal] SoftAP=%s SSID=%s IP=%s CH=1 TX=11dBm\n",
+    g_ap_ip_bytes[0] = ap_ip[0];
+    g_ap_ip_bytes[1] = ap_ip[1];
+    g_ap_ip_bytes[2] = ap_ip[2];
+    g_ap_ip_bytes[3] = ap_ip[3];
+    Serial.printf("[Portal] SoftAP=%s SSID=%s IP=%s CH=1 TX=8.5dBm\n",
                   ap_ok ? "OK" : "FAIL", ssid.c_str(), ap_ip.toString().c_str());
 
-    g_dns.setTTL(60);
-    g_dns.setErrorReplyCode(DNSReplyCode::NoError);
-    g_dns.start(53, "*", ap_ip);
+    g_dns_udp.begin(53);
 
     const char* header_keys[] = {"X-Setup-Pin"};
     g_http.collectHeaders(header_keys, 1);
@@ -488,7 +554,26 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
 bool SetupPortal::loop(uint32_t now_ms, HaloEngine& halos) {
     if (!active_) return false;
 #if defined(ARDUINO)
-    g_dns.processNextRequest();
+    // Drain up to 4 queued DNS UDP queries per pass with zero-malloc bounds-checked responder
+    for (int p = 0; p < 4; ++p) {
+        int pkt_len = g_dns_udp.parsePacket();
+        if (pkt_len <= 0) break;
+        if (pkt_len > 512) {
+            g_dns_udp.flush();
+            continue;
+        }
+        uint8_t req[512];
+        uint8_t resp[512];
+        int got = g_dns_udp.read(req, static_cast<size_t>(pkt_len));
+        if (got >= 12) {
+            size_t out_len = buildCaptiveDnsResponse(req, static_cast<size_t>(got), g_ap_ip_bytes, resp, sizeof(resp));
+            if (out_len > 0) {
+                g_dns_udp.beginPacket(g_dns_udp.remoteIP(), g_dns_udp.remotePort());
+                g_dns_udp.write(resp, out_len);
+                g_dns_udp.endPacket();
+            }
+        }
+    }
     g_http.handleClient();
 
     if (last_sensor_ms_ == 0 || (now_ms - last_sensor_ms_) >= 100) {

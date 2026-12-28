@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 #include "config_types.h"
 #include "halos.h"
@@ -7,6 +8,15 @@
 #include "storage.h"
 
 namespace marble_tray {
+
+// Pure bounds-checked RFC 1035 captive-portal DNS responder (zero malloc; safe on EDNS0, AAAA, HTTPS & malformed packets)
+size_t buildCaptiveDnsResponse(
+    const uint8_t* req,
+    size_t req_len,
+    const uint8_t reply_ip[4],
+    uint8_t* out,
+    size_t out_cap
+);
 
 class SetupPortal {
 public:

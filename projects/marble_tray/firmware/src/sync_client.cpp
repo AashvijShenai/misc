@@ -83,7 +83,7 @@ bool CloudSyncClient::begin(const TrayConfig& cfg, ConfigStore& store) {
     WiFi.setSleep(false);
     WiFi.setAutoReconnect(true);
 #if !defined(TRAY_TARGET_ESP32DEV)
-    WiFi.setTxPower(WIFI_POWER_11dBm);
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #endif
 #endif
     return any_ok;
@@ -289,7 +289,7 @@ void CloudSyncClient::stepWifi(uint32_t now_ms) {
     if (strlen(ssid) > 0) {
         WiFi.begin(ssid, pass);
 #if !defined(TRAY_TARGET_ESP32DEV)
-        WiFi.setTxPower(WIFI_POWER_11dBm);
+        WiFi.setTxPower(WIFI_POWER_8_5dBm);
 #endif
     }
 #else
