@@ -1,0 +1,34 @@
+name = "pebble-relay"
+main = "src/index.ts"
+compatibility_date = "2026-06-01"
+
+# CRITICAL: Keep *.workers.dev disabled once custom_domain is live so callers cannot
+# bypass domain-scoped Cloudflare Zero Trust Access and WAF rate-limiting rules.
+workers_dev = false
+
+routes = [
+  { pattern = "pebble.sparksnstrokes.com", custom_domain = true }
+]
+
+# Hibernatable SQLite Durable Object (100% eligible on Cloudflare Free Plan)
+[durable_objects]
+bindings = [
+  { name = "TRAY_ROOMS", class_name = "TrayRoomDO" }
+]
+
+# IMPORTANT: `new_sqlite_classes` is required so Durable Objects run on the Free Plan
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TrayRoomDO"]
+
+# Fleet registry, per-pair revocable gate keys, OTA releases, 64 KB firmware chunks & audit log.
+# Replace database_id after running: npx wrangler d1 create pebble-fleet-db
+[[d1_databases]]
+binding = "DB"
+database_name = "pebble-fleet-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+ENVIRONMENT = "production"
+MAX_DEVICES = "100"

@@ -1,0 +1,9 @@
+# Local development only — NEVER commit `.dev.vars` to git!
+# Copy to `.dev.vars` and fill in values for `npm run dev`.
+ENVIRONMENT=development
+WORKER_GATE_SECRET=dev-only-change-me-at-least-16-chars
+OWNER_EMAIL=owner@example.com
+DEV_ADMIN_BYPASS_EMAIL=owner@example.com
+# Production secrets (upload via `npx wrangler secret put ...`):
+# CF_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
+# CF_ACCESS_AUD=your-access-application-aud-tag

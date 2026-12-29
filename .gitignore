@@ -49,6 +49,20 @@ site/.env
 site/.env.*
 site/public/assets/media/.DS_Store
 
+# Allow standalone Pebbles relay Worker under projects/pebbles/cloudflare_relay/
+!projects/pebbles/cloudflare_relay/
+!projects/pebbles/cloudflare_relay/**
+projects/pebbles/cloudflare_relay/node_modules/
+projects/pebbles/cloudflare_relay/node_modules/**
+projects/pebbles/cloudflare_relay/.wrangler/
+projects/pebbles/cloudflare_relay/.wrangler/**
+projects/pebbles/cloudflare_relay/.dev.vars
+projects/pebbles/cloudflare_relay/.dev.vars.*
+!projects/pebbles/cloudflare_relay/.dev.vars.example
+projects/pebbles/cloudflare_relay/.env
+projects/pebbles/cloudflare_relay/.env.*
+projects/pebbles/cloudflare_relay/*.log
+
 # Never track local virtualenvs, caches, editor backups, or uncompressed CAD/mesh binaries
 projects/musicBox/.venv/
 projects/musicBox/.venv/**
