@@ -1,6 +1,13 @@
 import { addToBag } from "./cart.js";
 import { initBagDrawer } from "./checkout.js";
-import { escapeHtml, fetchBootstrap, formatInr, hydrateSiteChrome, mountTurnstile } from "./common.js";
+import {
+  escapeHtml,
+  fetchBootstrap,
+  formatInr,
+  hydrateSiteChrome,
+  mountTurnstile,
+  renderProductCard
+} from "./common.js";
 
 function extractSlug() {
   const path = window.location.pathname;
@@ -13,6 +20,7 @@ function extractSlug() {
 
 async function init() {
   const mount = document.getElementById("product-mount");
+  const relatedMount = document.getElementById("related-mount");
   const crumbTitle = document.getElementById("crumb-title");
 
   try {
@@ -21,7 +29,8 @@ async function init() {
     const drawer = initBagDrawer(data);
 
     const slug = extractSlug();
-    const item = (data.items || []).find((i) => i.slug === slug);
+    const allItems = Array.isArray(data.items) ? data.items : [];
+    const item = allItems.find((i) => i.slug === slug);
 
     if (!item) {
       mount.innerHTML = `
@@ -31,7 +40,7 @@ async function init() {
             <h1>Piece not found.</h1>
             <p>This piece is not currently listed in the active collection.</p>
             <div class="empty-actions">
-              <a class="btn btn-primary" href="/">Browse Collection</a>
+              <a class="btn btn-primary" href="/collection">Browse Collection</a>
               <a class="btn btn-secondary" href="/workshops">Explore Workshops</a>
             </div>
           </div>
@@ -56,6 +65,18 @@ async function init() {
           : 0;
       return formatInr(item.priceInr + extra, sym);
     };
+
+    const metaLinks = [];
+    if (item.series) {
+      metaLinks.push(
+        `<a href="/collection?series=${encodeURIComponent(item.series)}">${escapeHtml(item.series)} Series</a>`
+      );
+    }
+    if (item.vibe) {
+      metaLinks.push(
+        `<a href="/collection?vibe=${encodeURIComponent(item.vibe)}">${escapeHtml(item.vibe)}</a>`
+      );
+    }
 
     mount.innerHTML = `
       <div>
@@ -87,7 +108,9 @@ async function init() {
       </div>
 
       <div class="detail-panel">
-        <p class="eyebrow">${escapeHtml(item.category || "Collection")}</p>
+        <div class="detail-series-link">
+          <span>${metaLinks.join(" &middot; ") || escapeHtml(item.category || "Collection")}</span>
+        </div>
         <h1>${escapeHtml(item.name)}</h1>
         <p class="detail-price" id="detail-price">${escapeHtml(computeDisplayPrice())}</p>
         <p class="detail-desc">${escapeHtml(item.description || item.shortLine || "")}</p>
@@ -150,7 +173,7 @@ async function init() {
             : `<button type="button" class="btn btn-primary btn-full" id="add-to-bag-btn">Add to Bag</button>
                ${
                  item.remainingSlots !== null
-                   ? `<p class="field-hint mono" style="margin-top:0.65rem;">${item.remainingSlots} print-queue slot${
+                   ? `<p class="field-hint mono" style="margin-top:0.65rem;">${item.remainingSlots} slot${
                        item.remainingSlots === 1 ? "" : "s"
                      } available this week</p>`
                    : ""
@@ -170,6 +193,7 @@ async function init() {
               : ""
           }
           <div class="spec-row"><dt>Material</dt><dd>${escapeHtml(item.material || "Matte PLA")}</dd></div>
+          <div class="spec-row"><dt>Origin</dt><dd>Made in India</dd></div>
           <div class="spec-row"><dt>Dispatch</dt><dd>${escapeHtml(
             item.leadTimeDays || data.site.shipping?.dispatchSlaDays || "4–7 business days"
           )}</dd></div>
@@ -222,6 +246,38 @@ async function init() {
       drawer.open();
     });
 
+    if (relatedMount) {
+      const seriesSiblings = item.series
+        ? allItems.filter((i) => i.slug !== item.slug && i.series === item.series)
+        : [];
+      const vibeSiblings = allItems
+        .filter((i) => i.slug !== item.slug && i.vibe === item.vibe && (!item.series || i.series !== item.series))
+        .slice(0, Math.max(0, 3 - seriesSiblings.length));
+
+      const related = seriesSiblings.length > 0 ? [...seriesSiblings, ...vibeSiblings] : vibeSiblings;
+      if (related.length > 0) {
+        const headingText =
+          seriesSiblings.length > 0 ? `More in ${item.series}` : `More in ${item.vibe || "Collection"}`;
+        const moreHref =
+          seriesSiblings.length > 0
+            ? `/collection?series=${encodeURIComponent(item.series)}`
+            : `/collection?vibe=${encodeURIComponent(item.vibe || "")}`;
+
+        relatedMount.hidden = false;
+        relatedMount.innerHTML = `
+          <div class="editorial-head">
+            <h2>${escapeHtml(headingText)}</h2>
+            <a class="text-link" href="${moreHref}">See all &rarr;</a>
+          </div>
+          <div class="shelf-track" id="related-track"></div>
+        `;
+        const track = document.getElementById("related-track");
+        for (const rel of related.slice(0, 3)) {
+          track.appendChild(renderProductCard(rel, sym));
+        }
+      }
+    }
+
     const wlForm = document.getElementById("waitlist-form");
     if (wlForm) {
       let tsHandle = null;
@@ -267,7 +323,7 @@ async function init() {
     }
   } catch (err) {
     mount.innerHTML = `<div class="notice notice-warn">${escapeHtml(
-      err?.message || "Could not load object details."
+      err?.message || "Could not load piece details."
     )}</div>`;
   }
 }

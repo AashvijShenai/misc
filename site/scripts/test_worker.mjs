@@ -184,16 +184,24 @@ async function test(name, fn) {
 
 console.log("\nRunning Storefront Worker Security & Commerce Tests...\n");
 
-await test("1. Default empty catalog serves cleanly with strict security headers", async () => {
+await test("1. Default catalog serves cleanly with 10 planned pieces, vibes, series & strict security headers", async () => {
   const db = new MockD1();
   const worker = createWorkerHandler();
   const res = await worker.fetch(new Request("https://test.example.com/api/catalog"), { DB: db }, {});
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("X-Frame-Options"), "DENY");
   assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
-  assert.ok(res.headers.get("Content-Security-Policy")?.includes("default-src 'self'"));
+  const csp = res.headers.get("Content-Security-Policy") || "";
+  assert.ok(csp.includes("default-src 'self'"));
+  assert.ok(csp.includes("font-src 'self'"));
+  assert.ok(!csp.includes("fonts.googleapis.com"), "CSP must not allow external Google Fonts");
+  assert.ok(!csp.includes("fonts.gstatic.com"), "CSP must not allow external gstatic fonts");
   const data = await res.json();
-  assert.deepEqual(data.items, []);
+  assert.equal(data.items.length, 10);
+  const vibes = new Set(data.items.map((i) => i.vibe));
+  assert.deepEqual([...vibes].sort(), ["Desk & Scenes", "Playful", "Stone & Heritage"]);
+  const series = new Set(data.items.map((i) => i.series).filter(Boolean));
+  assert.deepEqual([...series].sort(), ["Snapscape", "VanaShila", "Venera"]);
   assert.equal(data.site.brandName, "Sparks & Strokes");
   assert.equal(data.site.domain, "sparksnstrokes.com");
   assert.equal(data.site.checkoutMode, "inquiry");
@@ -507,42 +515,89 @@ const liveUrl = process.env.LIVE_URL;
 if (liveUrl) {
   console.log(`\nRunning Live Wrangler Dev Smoke Checks against ${liveUrl}...\n`);
 
-  await test("LIVE-1. Homepage, workshops, 7 workshop images & static pages return 200", async () => {
+  await test("LIVE-1. Pages, product routes, native animated logo, fonts, favicons & sample WebPs return 200", async () => {
     const paths = [
       "/",
+      "/collection",
       "/workshops",
       "/custom",
       "/studio",
       "/policies",
+      "/p/frog-mushroom-lamp",
+      "/p/vanashila-pushkarini-gate",
+      "/p/venera-kyoto-pagoda",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/favicon.svg",
+      "/favicon.ico",
+      "/apple-touch-icon.png",
+      "/css/fonts.css",
       "/css/styles.css",
+      "/js/home.js",
+      "/fonts/newsreader-400-normal.woff2",
+      "/fonts/dm-sans-400-normal.woff2",
+      "/fonts/ibm-plex-mono-400-normal.woff2",
       "/assets/maker_logo.svg",
+      "/assets/maker_logo_static.svg",
       "/assets/workshops/sneaker-painting.webp",
       "/assets/workshops/bike-painting.webp",
       "/assets/workshops/channapatna-toys.webp",
       "/assets/workshops/candle-pouring.webp",
       "/assets/workshops/terrariums-vanashila.webp",
       "/assets/workshops/rug-tufting.webp",
-      "/assets/workshops/heritage-lamp-patina.webp"
+      "/assets/workshops/heritage-lamp-patina.webp",
+      "/assets/media/samples/frog-mushroom.webp",
+      "/assets/media/samples/ghost-balloon.webp",
+      "/assets/media/samples/rotating-organizer.webp",
+      "/assets/media/samples/rotating-organizer-alt.webp",
+      "/assets/media/samples/presence-pebbles.webp",
+      "/assets/media/samples/snapscape-courtyard.webp",
+      "/assets/media/samples/snapscape-izakaya.webp",
+      "/assets/media/samples/vanashila-pushkarini.webp",
+      "/assets/media/samples/vanashila-pushkarini-alt.webp",
+      "/assets/media/samples/vanashila-colosseum.webp",
+      "/assets/media/samples/vanashila-colosseum-alt.webp",
+      "/assets/media/samples/venera-pagoda.webp",
+      "/assets/media/samples/venera-pagoda-alt.webp",
+      "/assets/media/samples/venera-ratha.webp",
+      "/assets/media/samples/venera-ratha-alt.webp"
     ];
     for (const path of paths) {
-      const res = await fetch(`${liveUrl}${path}`);
-      assert.equal(res.status, 200, `Expected 200 for ${path}, got ${res.status}`);
+      const res = await fetch(`${liveUrl}${path}`, { redirect: "manual" });
+      assert.equal(res.status, 200, `Expected direct 200 (no redirect) for ${path}, got ${res.status}`);
     }
+    const homeHtml = await (await fetch(`${liveUrl}/`, { redirect: "manual" })).text();
+    assert.ok(!homeHtml.includes("fonts.googleapis.com"), "Homepage must not call external Google Fonts");
+    assert.ok(homeHtml.includes("<title>Sparks &amp; Strokes</title>"), "Homepage title must be strictly Sparks & Strokes");
+    assert.ok(!/bengaluru|bangalore/i.test(homeHtml), "Homepage must not mention Bengaluru");
+    assert.ok(!homeHtml.includes("bag-label"), "Bag button must be icon-only without text label");
+
+    const productHtml = await (await fetch(`${liveUrl}/p/vanashila-pushkarini-gate`, { redirect: "manual" })).text();
+    assert.ok(
+      productHtml.includes("<title>Pushkarini Gate — Sparks &amp; Strokes</title>"),
+      "Product page must rewrite <title> directly without redirecting"
+    );
+
+    const logoSvg = await (await fetch(`${liveUrl}/assets/maker_logo.svg`)).text();
+    assert.ok(logoSvg.includes("<animateTransform"), "maker_logo.svg must contain native SMIL capacitor rotate animation");
+    assert.ok(logoSvg.includes("stroke-dashoffset"), "maker_logo.svg must contain expanding arm animation");
   });
 
-  await test("LIVE-2. Unknown product slug returns genuine 404 with security headers", async () => {
-    const res = await fetch(`${liveUrl}/p/nonexistent-object`);
+  await test("LIVE-2. Unknown product slug returns genuine 404 HTML page with security headers", async () => {
+    const res = await fetch(`${liveUrl}/p/nonexistent-object`, { redirect: "manual" });
     assert.equal(res.status, 404);
     assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+    const html = await res.text();
+    assert.ok(html.includes("Page not found"), "404 response must serve rendered 404 HTML body");
   });
 
-  await test("LIVE-3. /api/catalog returns Sparks & Strokes, sparksnstrokes.com, 7 workshops & empty collection", async () => {
+  await test("LIVE-3. /api/catalog returns Sparks & Strokes, sparksnstrokes.com, 10 planned items & 7 workshops", async () => {
     const res = await fetch(`${liveUrl}/api/catalog`);
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.site.brandName, "Sparks & Strokes");
     assert.equal(data.site.domain, "sparksnstrokes.com");
-    assert.deepEqual(data.items, []);
+    assert.equal(data.items.length, 10);
     assert.equal(data.workshops.length, 7);
     assert.deepEqual(data.site.serviceableStates, ["ALL"]);
     assert.equal(data.states.length, 36);

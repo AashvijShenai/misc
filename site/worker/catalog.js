@@ -107,7 +107,10 @@ export function buildPublicCatalog(catalog, usedSlotsMap) {
     return {
       slug,
       name: item.name,
-      category: item.category || "Objects",
+      vibe: item.vibe || "Desk & Scenes",
+      series: item.series || "",
+      category: item.category || "Collection",
+      sample: Boolean(item.sample),
       priceInr: Math.round(Number(item.priceInr) || 0),
       shortLine: item.shortLine || "",
       description: item.description || "",

@@ -3,100 +3,93 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Studio &amp; Care — Sparks &amp; Strokes</title>
-  <meta name="description" content="How Sparks &amp; Strokes pieces are engineered, finished, and cared for — alongside our hands-on craft workshops.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+  <title>Studio — Sparks &amp; Strokes</title>
+  <meta name="description" content="About Sparks &amp; Strokes, material care, and frequently asked questions.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body data-page="studio">
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand-link" href="/" aria-label="Sparks &amp; Strokes Home">
-        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="56" height="25">
+        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="78" height="34">
         <span class="brand-name" data-brand-name>Sparks &amp; Strokes</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a class="nav-link" href="/">Collection</a>
+        <a class="nav-link" href="/collection">Collection</a>
         <a class="nav-link" href="/workshops">Workshops</a>
-        <a class="nav-link" href="/custom">Custom &amp; Bulk</a>
+        <a class="nav-link" href="/custom">Custom</a>
         <a class="nav-link" href="/studio" aria-current="page">Studio</a>
-        <a class="nav-link" href="/policies">Policies</a>
       </nav>
-      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false">
-        <span>Bag</span>
+      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false" aria-label="Open bag">
+        <svg class="bag-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5.5 9.2C5.5 8.54 6.04 8 6.7 8h10.6c.66 0 1.2.54 1.2 1.2l.85 8.9A2.6 2.6 0 0 1 16.77 21H7.23a2.6 2.6 0 0 1-2.58-2.9l.85-8.9Z"/>
+          <path d="M9 8.2V6.6a3 3 0 0 1 6 0v1.6"/>
+          <path d="M9.6 12.6a2.4 2.4 0 0 0 4.8 0"/>
+        </svg>
         <span class="bag-count" id="bag-count">0</span>
       </button>
     </div>
   </header>
 
   <main>
-    <section class="page-intro">
-      <div class="container page-intro-grid">
-        <div>
-          <p class="eyebrow">Practice &amp; Materials</p>
-          <h1>Engineered for the printer, built for everyday rooms.</h1>
-        </div>
-        <div>
-          <p class="intro-copy">
-            Sparks &amp; Strokes brings together small-batch additive manufacturing and hands-on craft — from architectural printed pieces to tactile weekend workshops.
-          </p>
-        </div>
+    <section class="page-intro reveal" style="padding-bottom:2rem;">
+      <div class="container">
+        <h1>Studio</h1>
       </div>
     </section>
 
     <section class="container prose-layout">
       <aside class="prose-nav" aria-label="On this page">
-        <a href="#process">Process</a>
-        <a href="#care">PLA Care Guide</a>
-        <a href="#faq">Questions</a>
+        <a href="#practice">Practice</a>
+        <a href="#care">Care</a>
+        <a href="#faq">FAQ</a>
       </aside>
 
       <div>
-        <article class="prose-block" id="process">
-          <p class="eyebrow">01 · Process</p>
-          <h2>Made to order, never overproduced.</h2>
+        <article class="prose-block" id="practice">
+          <h2>Practice</h2>
           <p>
-            Instead of stockpiling mass-molded plastic, we print in measured batches on calibrated desktop manufacturing hardware in <span data-city-state>Bengaluru, India</span>. Each piece is inspected for fit, assembled with mechanical joints or natural pairings like solid wood, slate, or brass, and carries our subtle recessed maker’s mark.
+            Sparks &amp; Strokes brings together original studio fabrication and hands-on craft — pairing engineered forms with natural wood, stone, brass, moss, wax, and pigment.
           </p>
           <p>
-            Because every object is produced layer by layer, faint micro-textures and subtle natural grain variations are intrinsic to the craft rather than flaws.
+            Pieces are produced in small runs and carry our recessed studio mark. Subtle surface variation and natural timber or stone grain are part of each piece.
           </p>
         </article>
 
         <article class="prose-block" id="care">
-          <p class="eyebrow">02 · Care</p>
-          <h2>Material &amp; care guidelines</h2>
+          <h2>Care</h2>
           <ul>
-            <li><strong>Indoor use &amp; heat:</strong> Our matte bio-polymer (PLA) objects are intended for indoor spaces. Avoid leaving pieces in direct afternoon window glare, parked cars, or near heaters above <strong>50 °C</strong>.</li>
-            <li><strong>Cleaning:</strong> Dust gently with a soft dry brush or microfiber cloth. If needed, use cool water and mild soap; never place in a dishwasher.</li>
-            <li><strong>Lighting pieces:</strong> Use only the supplied low-heat 5V USB / LED modules; never insert high-wattage incandescent or halogen bulbs.</li>
+            <li><strong>Indoor use:</strong> Keep polymer pieces indoors and away from parked cars, direct hot sun, or heat above <strong>50 °C</strong>.</li>
+            <li><strong>Cleaning:</strong> Dust with a dry microfiber cloth or soft brush. Rinse gently with cool water and mild soap if needed; never dishwash.</li>
+            <li><strong>Lighting:</strong> Use only the supplied low-heat 5V USB or LED tealight modules.</li>
           </ul>
         </article>
 
         <article class="prose-block" id="faq">
-          <p class="eyebrow">03 · FAQ</p>
-          <h2>Common questions</h2>
+          <h2>FAQ</h2>
 
           <details class="faq-item">
             <summary>How long does dispatch take?</summary>
-            <p>Standard made-to-order pieces ship within <span data-dispatch-sla>4–7 business days</span>. Weekly print-queue slots are capped per object so we never accept orders we cannot dispatch on schedule.</p>
+            <p>Made-to-order pieces ship within <span data-dispatch-sla>4–7 business days</span>.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Do you accept Cash on Delivery (COD)?</summary>
-            <p>Because each item is printed to order, we accept prepaid orders via UPI, cards, and netbanking through Razorpay.</p>
+            <summary>Do you offer Cash on Delivery?</summary>
+            <p>No — all orders are prepaid via UPI, cards, or netbanking through Razorpay.</p>
           </details>
 
           <details class="faq-item">
-            <summary>Can I request a custom colorway, size, or corporate batch?</summary>
-            <p>Yes — visit the <a href="/custom" style="text-decoration:underline;">Custom &amp; Bulk</a> page to share a brief or reference link.</p>
+            <summary>Can I request a custom colorway or bulk batch?</summary>
+            <p>Yes — send a brief on the <a href="/custom" style="text-decoration:underline;">Custom</a> page.</p>
           </details>
 
           <details class="faq-item">
-            <summary>What if a piece arrives damaged in transit?</summary>
-            <p>Every order is packed in cushioned multi-ply cartons. In the rare event of transit damage, share an unboxing photo or short video within 48 hours of delivery and we will print and ship a replacement at no charge.</p>
+            <summary>What if a piece arrives damaged?</summary>
+            <p>Email us within 48 hours of delivery with an unboxing photo or short video for a free replacement.</p>
           </details>
         </article>
       </div>

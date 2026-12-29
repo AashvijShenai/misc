@@ -83,7 +83,9 @@ export function initBagDrawer({ site, states, items }) {
   }
 
   function render() {
-    if (countBadge) countBadge.textContent = String(getBagCount());
+    const totalCount = getBagCount();
+    if (countBadge) countBadge.textContent = String(totalCount);
+    if (openBtn) openBtn.dataset.hasItems = String(totalCount > 0);
     if (!isOpen) return;
 
     const lines = resolveBagLines();

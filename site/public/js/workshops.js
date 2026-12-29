@@ -38,12 +38,13 @@ function focusWorkshopForm(selectEl, slug) {
   }, 350);
 }
 
-function renderWorkshops(mount, workshops, selectEl) {
+function renderWorkshops(mount, workshops, selectEl, activeGroup = "All") {
   mount.innerHTML = "";
 
-  for (const ws of workshops) {
+  workshops.forEach((ws, idx) => {
     const hasTracks = Array.isArray(ws.options) && ws.options.length > 0;
     const defaultSelectSlug = hasTracks ? ws.options[0].slug : ws.slug;
+    const isFeatured = activeGroup === "All" && (ws.featured || idx === 0);
 
     const tracksHtml = hasTracks
       ? `<div class="workshop-tracks">
@@ -63,7 +64,7 @@ function renderWorkshops(mount, workshops, selectEl) {
       : "";
 
     const card = document.createElement("article");
-    card.className = "workshop-card";
+    card.className = isFeatured ? "workshop-card is-featured" : "workshop-card";
     card.id = `ws-${ws.slug}`;
     card.innerHTML = `
       ${
@@ -71,8 +72,7 @@ function renderWorkshops(mount, workshops, selectEl) {
           ? `<div class="workshop-photo-wrap">
                <img class="workshop-photo" src="${escapeHtml(ws.image)}" alt="${escapeHtml(
                  ws.imageAlt || ws.title
-               )}" loading="lazy">
-               <span class="workshop-photo-num">${escapeHtml(ws.number || "")}</span>
+               )}" loading="${idx === 0 ? "eager" : "lazy"}">
              </div>`
           : ""
       }
@@ -89,21 +89,12 @@ function renderWorkshops(mount, workshops, selectEl) {
         <div>
           <dl class="workshop-meta">
             <div class="workshop-meta-row">
-              <dt>Format</dt>
-              <dd>${escapeHtml(ws.format || "Small-group studio session")}</dd>
-            </div>
-            <div class="workshop-meta-row">
-              <dt>Materials</dt>
-              <dd>${escapeHtml(ws.materials || "Provided at the studio")}</dd>
-            </div>
-            <div class="workshop-meta-row">
-              <dt>Cohorts</dt>
-              <dd>${escapeHtml(ws.groupNote || "Solo & private groups")}</dd>
+              <dt>Included</dt>
+              <dd>${escapeHtml(ws.materials || "Studio supplies included")}</dd>
             </div>
           </dl>
 
-          <div class="workshop-card-foot" style="margin-top:1.1rem;">
-            <span class="workshop-status">Dates Announced Soon</span>
+          <div class="workshop-card-foot" style="margin-top:1rem;">
             <button type="button" class="workshop-action" data-select-workshop="${escapeHtml(
               defaultSelectSlug
             )}">
@@ -114,7 +105,7 @@ function renderWorkshops(mount, workshops, selectEl) {
       </div>
     `;
     mount.appendChild(card);
-  }
+  });
 
   mount.querySelectorAll("[data-select-workshop]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -126,7 +117,6 @@ function renderWorkshops(mount, workshops, selectEl) {
 async function init() {
   const mount = document.getElementById("workshops-mount");
   const tabsEl = document.getElementById("workshop-filter-tabs");
-  const countEl = document.getElementById("workshops-count");
   const selectEl = document.getElementById("ws-select");
   const form = document.getElementById("workshop-form");
   const feedback = document.getElementById("ws-feedback");
@@ -151,10 +141,7 @@ async function init() {
           ? allWorkshops
           : allWorkshops.filter((w) => (w.filterGroup || "Craft") === activeGroup);
 
-      if (countEl) {
-        countEl.textContent = `${visible.length} discipline${visible.length === 1 ? "" : "s"}`;
-      }
-      renderWorkshops(mount, visible, selectEl);
+      renderWorkshops(mount, visible, selectEl, activeGroup);
       tabsEl?.querySelectorAll(".filter-tab").forEach((btn) => {
         btn.setAttribute("aria-pressed", String(btn.dataset.group === activeGroup));
       });

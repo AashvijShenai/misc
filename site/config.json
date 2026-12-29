@@ -1,6 +1,6 @@
 {
   "brandName": "Sparks & Strokes",
-  "tagline": "Small-batch architectural 3D-printed pieces and hands-on craft workshops in Bengaluru.",
+  "tagline": "Original studio pieces, custom commissions, and hands-on craft workshops.",
   "domain": "sparksnstrokes.com",
   "currency": "INR",
   "currencySymbol": "₹",
@@ -16,14 +16,14 @@
     "email": "hello@sparksnstrokes.com",
     "phoneDisplay": "",
     "whatsappNumber": "",
-    "cityState": "Bengaluru, Karnataka, India",
+    "cityState": "India",
     "legalEntity": "Sparks & Strokes",
     "registeredAddress": "",
     "gstin": ""
   },
   "customOrders": {
     "bulkMinQty": 10,
-    "bulkLeadTime": "1–3 weeks depending on batch volume",
+    "bulkLeadTime": "1–3 weeks depending on batch size",
     "acceptingCustom": true
   },
   "turnstileSiteKey": "0x4AAAAAAHCwWZPZXEmfuRce"

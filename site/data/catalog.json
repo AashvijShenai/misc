@@ -1,1 +1,314 @@
-[]
+[
+  {
+    "slug": "frog-mushroom-lamp",
+    "name": "Mushroom Frog Lamp",
+    "vibe": "Playful",
+    "category": "Lighting",
+    "sample": true,
+    "priceInr": 749,
+    "shortLine": "Warm mushroom cap lamp with a tiny leaf-hat frog underneath.",
+    "description": "A cozy bedside and desk night-lamp sculpted with a spotted dome cap that casts soft warm light over a little frog resting beneath a leaf. Powered by a cool-touch low-heat LED module.",
+    "dimensionsMm": "118 × 118 × 125 mm",
+    "material": "Matte PLA + Warm LED Module",
+    "leadTimeDays": "4–6 business days",
+    "weeklySlotLimit": 8,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Coral & Sage", "hex": "#E07563" },
+      { "name": "Butter & Moss", "hex": "#E6C77E" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only (<50 °C). Wipe gently with a dry microfiber cloth.",
+    "media": [
+      {
+        "src": "/assets/media/samples/frog-mushroom.webp",
+        "alt": "Mushroom Frog Lamp glowing warmly with a green leaf-hat frog underneath",
+        "role": "primary"
+      }
+    ]
+  },
+  {
+    "slug": "ghost-balloon-lamp",
+    "name": "Ghost Balloon Lamp",
+    "vibe": "Playful",
+    "category": "Lighting",
+    "sample": true,
+    "priceInr": 699,
+    "shortLine": "Soft frosted night-lamp of a tiny ghost floating with a balloon.",
+    "description": "A whimsical desk companion that glows softly through translucent matte walls. Easy to tuck beside books, monitors, or on a nightstand.",
+    "dimensionsMm": "96 × 96 × 135 mm",
+    "material": "Translucent Matte PLA + Warm LED",
+    "leadTimeDays": "4–6 business days",
+    "weeklySlotLimit": 8,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Milk & Coral", "hex": "#F4F0E8" },
+      { "name": "Milk & Sage", "hex": "#9DB59B" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only (<50 °C). Wipe gently with a dry microfiber cloth.",
+    "media": [
+      {
+        "src": "/assets/media/samples/ghost-balloon.webp",
+        "alt": "Ghost Balloon Lamp glowing softly on a desk",
+        "role": "primary"
+      }
+    ]
+  },
+  {
+    "slug": "rotating-organizer",
+    "name": "Rotating Organizer",
+    "vibe": "Desk & Scenes",
+    "category": "Desk",
+    "sample": true,
+    "priceInr": 1899,
+    "shortLine": "Bearing-smooth rotating tabletop caddy with tiered wells for pens and daily tools.",
+    "description": "A calm, weighted desk vessel that spins smoothly on a recessed bearing base so pens, brushes, scissors, and everyday pocket tools stay neatly within reach.",
+    "dimensionsMm": "142 × 142 × 112 mm",
+    "material": "Matte PLA + Steel Ball Bearing",
+    "leadTimeDays": "4–6 business days",
+    "weeklySlotLimit": 6,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Warm Sand", "hex": "#DDD2C0" },
+      { "name": "Charcoal Slate", "hex": "#3A3F45" },
+      { "name": "Sage Stone", "hex": "#93A390" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only (<50 °C). Wipe clean with a dry cloth.",
+    "media": [
+      {
+        "src": "/assets/media/samples/rotating-organizer.webp",
+        "alt": "Rotating Organizer on a sunlit studio desk",
+        "role": "primary"
+      },
+      {
+        "src": "/assets/media/samples/rotating-organizer-alt.webp",
+        "alt": "Rotating Organizer side profile and compartment layout",
+        "role": "hover"
+      }
+    ]
+  },
+  {
+    "slug": "presence-pebbles",
+    "name": "Presence Pebbles (Pair)",
+    "vibe": "Desk & Scenes",
+    "category": "Connected",
+    "sample": true,
+    "priceInr": 3499,
+    "shortLine": "Paired tabletop pebbles — roll the steel sphere to send a soft warm glow across distance.",
+    "description": "Two linked palm-sized stone pebbles designed for long-distance loved ones. Roll the cool stainless steel sphere in your pebble and the paired pebble lights up in a quiet warm halo — no screens, no notifications.",
+    "dimensionsMm": "90 × 90 × 32 mm (each)",
+    "material": "Matte Stone PLA + Ø22 mm Steel Sphere + 8-LED Halo",
+    "leadTimeDays": "5–8 business days",
+    "weeklySlotLimit": 4,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Limestone", "hex": "#DCD5C9" },
+      { "name": "Basalt", "hex": "#3B3A38" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only. Powered via standard 5V USB-C.",
+    "media": [
+      {
+        "src": "/assets/media/samples/presence-pebbles.webp",
+        "alt": "Presence Pebble with centered steel sphere and soft amber halo glow",
+        "role": "primary"
+      }
+    ]
+  },
+  {
+    "slug": "snapscape-sunlit-courtyard",
+    "name": "Sunlit Courtyard",
+    "vibe": "Desk & Scenes",
+    "series": "Snapscape",
+    "category": "Modular",
+    "sample": true,
+    "priceInr": 2199,
+    "shortLine": "Magnetic desk & wall tile set with scalloped frame, fluted vessels, and cable dock.",
+    "description": "Part of the Snapscape modular magnetic series. Arrange and snap the photo frame, ribbed bud vases, arch bookend, and cable dock onto any steel board or fridge — swap layouts whenever your mood shifts.",
+    "dimensionsMm": "Modular 5-piece magnetic set",
+    "material": "Matte PLA + Embedded Neodymium Magnets",
+    "leadTimeDays": "4–6 business days",
+    "weeklySlotLimit": 6,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Butter & Coral", "hex": "#EEDB9A" },
+      { "name": "Chalk & Clay", "hex": "#D88E77" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only. Keep magnets away from magnetic stripe cards.",
+    "media": [
+      {
+        "src": "/assets/media/samples/snapscape-courtyard.webp",
+        "alt": "Snapscape Sunlit Courtyard magnetic modular wall organizer set",
+        "role": "primary"
+      }
+    ]
+  },
+  {
+    "slug": "snapscape-midnight-izakaya",
+    "name": "Midnight Izakaya",
+    "vibe": "Desk & Scenes",
+    "series": "Snapscape",
+    "category": "Modular",
+    "sample": true,
+    "priceInr": 2299,
+    "shortLine": "Lantern-lit alley inspired magnetic desk set with modular pockets and accents.",
+    "description": "Part of the Snapscape modular magnetic series. A crisp evening palette inspired by quiet Tokyo side-streets, built to snap onto magnetic boards and hold daily stationery, notes, and small keepsakes.",
+    "dimensionsMm": "Modular 5-piece magnetic set",
+    "material": "Matte PLA + Embedded Neodymium Magnets",
+    "leadTimeDays": "4–6 business days",
+    "weeklySlotLimit": 6,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Ink & Lantern Red", "hex": "#35383E" },
+      { "name": "Charcoal & Amber", "hex": "#C87A45" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only. Keep magnets away from magnetic stripe cards.",
+    "media": [
+      {
+        "src": "/assets/media/samples/snapscape-izakaya.webp",
+        "alt": "Snapscape Midnight Izakaya magnetic modular desk set",
+        "role": "primary"
+      }
+    ]
+  },
+  {
+    "slug": "vanashila-pushkarini-gate",
+    "name": "Pushkarini Gate",
+    "vibe": "Stone & Heritage",
+    "series": "VanaShila",
+    "category": "Living Ruins",
+    "sample": true,
+    "priceInr": 2499,
+    "shortLine": "Stepped-tank sandstone archway set in a dark slate water basin for moss.",
+    "description": "From the VanaShila living-ruins line. Inspired by Deccan stepped water tanks, sculpted with weathered brick courses and a watertight basalt-textured basin ready for live cushion moss or shallow water reflections.",
+    "dimensionsMm": "168 × 168 × 145 mm",
+    "material": "Sandstone-Finish PLA + Watertight Slate Basin",
+    "leadTimeDays": "5–7 business days",
+    "weeklySlotLimit": 5,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Hampi Sandstone", "hex": "#DFD7C8" },
+      { "name": "Warm Laterite", "hex": "#C98569" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Ships dry (moss/plants not included in courier orders). Mist moss gently indoors.",
+    "media": [
+      {
+        "src": "/assets/media/samples/vanashila-pushkarini.webp",
+        "alt": "VanaShila Pushkarini Gate miniature stone archway in dark water basin",
+        "role": "primary"
+      },
+      {
+        "src": "/assets/media/samples/vanashila-pushkarini-alt.webp",
+        "alt": "VanaShila Pushkarini Gate alternate angle showing masonry steps",
+        "role": "hover"
+      }
+    ]
+  },
+  {
+    "slug": "vanashila-colosseum",
+    "name": "Colosseum",
+    "vibe": "Stone & Heritage",
+    "series": "VanaShila",
+    "category": "Living Ruins",
+    "sample": true,
+    "priceInr": 2699,
+    "shortLine": "Ruined Roman arcade amphitheatre sculpted as a moss-ready tabletop landscape.",
+    "description": "From the VanaShila living-ruins line. Multi-tier travertine arches broken open to reveal mossy terraces and stepped stone seating inside a dark slate reflection tray.",
+    "dimensionsMm": "172 × 172 × 130 mm",
+    "material": "Travertine-Finish PLA + Watertight Slate Basin",
+    "leadTimeDays": "5–7 business days",
+    "weeklySlotLimit": 5,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Travertine", "hex": "#DDD4C4" },
+      { "name": "Sun Ochre", "hex": "#C7A67B" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Ships dry (moss/plants not included in courier orders). Indoor use only.",
+    "media": [
+      {
+        "src": "/assets/media/samples/vanashila-colosseum.webp",
+        "alt": "VanaShila Colosseum miniature travertine ruin in dark slate basin",
+        "role": "primary"
+      },
+      {
+        "src": "/assets/media/samples/vanashila-colosseum-alt.webp",
+        "alt": "VanaShila Colosseum close-up showing tiered stone arches",
+        "role": "hover"
+      }
+    ]
+  },
+  {
+    "slug": "venera-kyoto-pagoda",
+    "name": "Kyoto Pagoda",
+    "vibe": "Stone & Heritage",
+    "series": "Venera",
+    "category": "Lighting",
+    "sample": true,
+    "priceInr": 3499,
+    "shortLine": "Tiered shoji-glow pagoda lantern finished with warm weathered washes.",
+    "description": "From the Venera architectural lantern series. Sweeping tiled eaves frame warm shoji lattice panels that diffuse 5V warm-white light softly across sideboards and study shelves.",
+    "dimensionsMm": "136 × 136 × 235 mm",
+    "material": "Hand-Washed PLA + Shoji Diffuser + 5V USB LED",
+    "leadTimeDays": "6–8 business days",
+    "weeklySlotLimit": 4,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Cedar & Warm Stone", "hex": "#9E7E63" },
+      { "name": "Charred Hinoki", "hex": "#3C3530" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only. Use supplied cool-touch 5V USB LED module.",
+    "media": [
+      {
+        "src": "/assets/media/samples/venera-pagoda.webp",
+        "alt": "Venera Kyoto Pagoda miniature architectural lamp glowing warmly",
+        "role": "primary"
+      },
+      {
+        "src": "/assets/media/samples/venera-pagoda-alt.webp",
+        "alt": "Venera Kyoto Pagoda warm backlit detail view",
+        "role": "hover"
+      }
+    ]
+  },
+  {
+    "slug": "venera-hampi-ratha",
+    "name": "Hampi Ratha",
+    "vibe": "Stone & Heritage",
+    "series": "Venera",
+    "category": "Lighting",
+    "sample": true,
+    "priceInr": 3299,
+    "shortLine": "Carved stone chariot lantern casting warm lattice shadows across a quiet table.",
+    "description": "From the Venera architectural lantern series. Inspired by the iconic stone chariot of Hampi, featuring spoked stone wheels, carved shrine panels, and an internal warm glow.",
+    "dimensionsMm": "144 × 118 × 210 mm",
+    "material": "Granite-Washed PLA + 5V USB Warm LED",
+    "leadTimeDays": "6–8 business days",
+    "weeklySlotLimit": 4,
+    "status": "made_to_order",
+    "swatches": [
+      { "name": "Deccan Granite", "hex": "#C8B8A2" },
+      { "name": "Warm Laterite", "hex": "#B57355" }
+    ],
+    "personalization": { "enabled": false },
+    "careNotes": "Indoor use only. Use supplied cool-touch 5V USB LED module.",
+    "media": [
+      {
+        "src": "/assets/media/samples/venera-ratha.webp",
+        "alt": "Venera Hampi Ratha carved stone chariot lamp glowing warmly",
+        "role": "primary"
+      },
+      {
+        "src": "/assets/media/samples/venera-ratha-alt.webp",
+        "alt": "Venera Hampi Ratha close-up of carved stone details and wheels",
+        "role": "hover"
+      }
+    ]
+  }
+]

@@ -3,46 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Policies &amp; Contact — Sparks &amp; Strokes</title>
-  <meta name="description" content="Terms, privacy policy, shipping policy, returns & cancellations, and studio contact details.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+  <title>Policies — Sparks &amp; Strokes</title>
+  <meta name="description" content="Shipping, returns, privacy, terms, and contact for Sparks &amp; Strokes.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body data-page="policies">
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand-link" href="/" aria-label="Sparks &amp; Strokes Home">
-        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="56" height="25">
+        <img class="brand-mark" src="/assets/maker_logo.svg" alt="" width="78" height="34">
         <span class="brand-name" data-brand-name>Sparks &amp; Strokes</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a class="nav-link" href="/">Collection</a>
+        <a class="nav-link" href="/collection">Collection</a>
         <a class="nav-link" href="/workshops">Workshops</a>
-        <a class="nav-link" href="/custom">Custom &amp; Bulk</a>
+        <a class="nav-link" href="/custom">Custom</a>
         <a class="nav-link" href="/studio">Studio</a>
-        <a class="nav-link" href="/policies" aria-current="page">Policies</a>
       </nav>
-      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false">
-        <span>Bag</span>
+      <button type="button" class="bag-trigger" id="open-bag-btn" aria-controls="bag-drawer" aria-expanded="false" aria-label="Open bag">
+        <svg class="bag-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5.5 9.2C5.5 8.54 6.04 8 6.7 8h10.6c.66 0 1.2.54 1.2 1.2l.85 8.9A2.6 2.6 0 0 1 16.77 21H7.23a2.6 2.6 0 0 1-2.58-2.9l.85-8.9Z"/>
+          <path d="M9 8.2V6.6a3 3 0 0 1 6 0v1.6"/>
+          <path d="M9.6 12.6a2.4 2.4 0 0 0 4.8 0"/>
+        </svg>
         <span class="bag-count" id="bag-count">0</span>
       </button>
     </div>
   </header>
 
   <main>
-    <section class="page-intro">
-      <div class="container page-intro-grid">
-        <div>
-          <p class="eyebrow">Store Policies &amp; Compliance</p>
-          <h1>Clear terms, shipping, returns, and contact.</h1>
-        </div>
-        <div>
-          <p class="intro-copy">
-            Everything you should know before placing an order with <span data-brand-name>Sparks &amp; Strokes</span>.
-          </p>
-        </div>
+    <section class="page-intro reveal" style="padding-bottom:2rem;">
+      <div class="container">
+        <h1>Policies</h1>
       </div>
     </section>
 
@@ -50,80 +46,82 @@
       <aside class="prose-nav" aria-label="Policy sections">
         <a href="#shipping">Shipping &amp; Delivery</a>
         <a href="#refunds">Refunds &amp; Cancellations</a>
-        <a href="#privacy">Privacy Policy</a>
-        <a href="#terms">Terms &amp; Conditions</a>
-        <a href="#contact">Contact Us</a>
+        <a href="#privacy">Privacy &amp; Data</a>
+        <a href="#terms">Terms</a>
+        <a href="#contact">Contact &amp; Grievance</a>
       </aside>
 
       <div>
         <article class="prose-block" id="shipping">
-          <p class="eyebrow">01 · Shipping &amp; Delivery</p>
           <h2>Shipping Policy</h2>
           <p>
-            All pieces are made to order or shipped from small studio batches in <span data-city-state>Bengaluru, Karnataka, India</span>.
+            Studio pieces are made in India and dispatched via tracked courier.
           </p>
           <ul>
-            <li><strong>Processing &amp; Dispatch:</strong> Standard orders are dispatched within <span data-dispatch-sla>4–7 business days</span>. Bulk or bespoke commissions follow the confirmed quote timeline.</li>
-            <li><strong>Delivery Window:</strong> Typically <span data-delivery-window>3–7 business days after dispatch</span> via tracked domestic courier partners.</li>
-            <li><strong>Shipping Rates:</strong> <span data-shipping-detail>Flat domestic shipping calculated transparently at checkout.</span></li>
-            <li><strong>Tracking:</strong> A tracking link is emailed once your parcel is handed over to the courier.</li>
+            <li><strong>Service Region:</strong> Online storefront orders currently ship within <strong>India</strong>. International custom dry-goods inquiries are handled case-by-case via email (live moss/plants are never shipped outside India).</li>
+            <li><strong>Dispatch:</strong> Standard orders ship within <span data-dispatch-sla>4–7 business days</span>. Custom and bulk runs follow the quoted timeline.</li>
+            <li><strong>Transit:</strong> Typically <span data-delivery-window>3–7 business days after dispatch</span>.</li>
+            <li><strong>Rates:</strong> <span data-shipping-detail>Flat domestic shipping calculated at checkout.</span></li>
           </ul>
         </article>
 
         <article class="prose-block" id="refunds">
-          <p class="eyebrow">02 · Refunds &amp; Cancellations</p>
           <h2>Cancellation, Return &amp; Refund Policy</h2>
           <ul>
-            <li><strong>Order Cancellation:</strong> Orders may be cancelled for a full refund within <strong>12 hours</strong> of payment, provided printing has not yet begun. Email us immediately with your Order Reference.</li>
-            <li><strong>Custom &amp; Personalized Pieces:</strong> Custom-commissioned objects, monogrammed items, and bulk runs are printed specifically to your brief and are non-refundable once production starts, except in the event of manufacturing defect or transit damage.</li>
-            <li><strong>Damaged or Incorrect Items:</strong> Please email us within <strong>48 hours of delivery</strong> with your Order Reference and an unboxing photo or short video showing the outer box and damaged item. Verified claims receive a free replacement or a full refund.</li>
-            <li><strong>Refund Timeline:</strong> Approved refunds are initiated to your original payment method via Razorpay within <strong>5–7 business days</strong>.</li>
+            <li><strong>Cancellations:</strong> Orders may be cancelled for a full refund within <strong>12 hours</strong> of payment if production has not yet started.</li>
+            <li><strong>Custom &amp; Personalized Pieces:</strong> Custom commissions, monogrammed items, and bulk batches are non-refundable once production starts, except for transit damage or defects.</li>
+            <li><strong>Transit Damage:</strong> Email us within <strong>48 hours of delivery</strong> with your Order Reference and an unboxing photo or short video showing the outer box and damaged item for a free replacement or full refund.</li>
+            <li><strong>Refund Processing:</strong> Approved refunds return to your original payment method via Razorpay within <strong>5–7 business days</strong>.</li>
           </ul>
         </article>
 
         <article class="prose-block" id="privacy">
-          <p class="eyebrow">03 · Privacy Policy</p>
           <h2>Privacy &amp; Data Protection</h2>
           <p>
-            We collect only the information strictly necessary to fulfill your order or answer your inquiry: your name, email address, phone number, shipping address, and project notes.
+            We operate with zero customer accounts, zero passwords, zero advertising pixels, and zero marketing cookies. Fonts are self-hosted directly on <span data-domain>sparksnstrokes.com</span> so browsing does not send your IP address to external font servers.
           </p>
           <ul>
-            <li><strong>Payments:</strong> All online payments are processed securely by <strong>Razorpay</strong>. We never see, store, or transmit your card numbers, CVV, or UPI PIN.</li>
-            <li><strong>Security &amp; Analytics:</strong> Our storefront runs on Cloudflare infrastructure with anti-bot protection (Cloudflare Turnstile) and privacy-respecting, cookie-less web analytics.</li>
-            <li><strong>No Data Selling:</strong> We never sell or rent your personal data. Information is shared solely with payment and logistics partners required to process and deliver your order.</li>
-            <li><strong>Deletion Requests:</strong> Email us anytime to request a copy or deletion of your inquiry or contact records (subject to statutory tax/accounting retention requirements for completed sales).</li>
+            <li><strong>What We Collect &amp; Why:</strong> Only the details you enter when placing an order or submitting a custom/workshop inquiry (name, email, optional mobile number, shipping address, and project notes), used strictly to fulfill your order or respond to your request.</li>
+            <li><strong>Essential Storage &amp; Anti-Bot Security:</strong> Your shopping bag uses browser <code>localStorage</code> strictly to remember selected items. Forms use <strong>Cloudflare Turnstile</strong> strictly for bot prevention under legitimate security interest.</li>
+            <li><strong>Sub-Processors:</strong>
+              <ul>
+                <li><strong>Cloudflare</strong> — hosting, edge security, D1 order/inquiry database, and Turnstile bot checks.</li>
+                <li><strong>Resend</strong> — transactional order receipts and inquiry notifications.</li>
+                <li><strong>Razorpay</strong> — PCI-DSS compliant payment processing (we never see or store card numbers, CVV, or UPI PINs).</li>
+              </ul>
+            </li>
+            <li><strong>Data Retention:</strong> Unpaid abandoned checkout records are purged periodically after 30 days. Inquiries are retained only as needed to respond. Paid invoices are retained strictly as required by Indian tax and accounting law.</li>
+            <li><strong>Your Rights (India DPDP Act &amp; Global / EU-UK GDPR):</strong> We never sell or rent your data and never send marketing blasts without explicit opt-in consent. Email <a data-contact-email href="mailto:hello@sparksnstrokes.com" style="text-decoration:underline;">hello@sparksnstrokes.com</a> anytime to request access, correction, or deletion of your personal data.</li>
           </ul>
         </article>
 
         <article class="prose-block" id="terms">
-          <p class="eyebrow">04 · Terms &amp; Conditions</p>
           <h2>Terms of Service</h2>
           <p>
-            By browsing or placing an order on <span data-domain>sparksnstrokes.com</span> (operated by <span data-legal-entity>Sparks &amp; Strokes</span>), you agree to the following terms:
+            By browsing or ordering on <span data-domain>sparksnstrokes.com</span> (operated by <span data-legal-entity>Sparks &amp; Strokes</span>), you agree to these terms:
           </p>
           <ul>
-            <li><strong>Pricing:</strong> All prices are listed in Indian Rupees (INR / ₹) and may change without notice prior to order confirmation.</li>
-            <li><strong>Craft Variation:</strong> Additive-manufactured objects display subtle layer textures inherent to 3D printing, and natural timber or stone components vary slightly in grain and tone.</li>
-            <li><strong>Intended Use:</strong> Objects are intended for normal indoor residential/desk use and must be kept away from temperatures above 50 °C or open flames.</li>
-            <li><strong>Jurisdiction:</strong> Disputes are governed by the laws of India with jurisdiction in the courts of Bengaluru, Karnataka.</li>
+            <li><strong>Pricing &amp; Origin:</strong> Storefront prices are in Indian Rupees (INR / ₹) and may change prior to order confirmation. All studio pieces are made in India.</li>
+            <li><strong>Natural &amp; Craft Variation:</strong> Hand-finished pieces and natural timber or stone pairings vary subtly from piece to piece.</li>
+            <li><strong>Safe Use:</strong> Pieces are for indoor use only and must be kept away from open flames or heat above 50 °C.</li>
+            <li><strong>Governing Law:</strong> Governed by the laws of India.</li>
           </ul>
         </article>
 
         <article class="prose-block" id="contact">
-          <p class="eyebrow">05 · Contact Us</p>
-          <h2>Studio Contact Information</h2>
+          <h2>Contact &amp; Grievance Redressal</h2>
           <dl class="spec-list">
             <div class="spec-row">
               <dt>Studio</dt>
               <dd data-legal-entity>Sparks &amp; Strokes</dd>
             </div>
             <div class="spec-row">
-              <dt>Email</dt>
+              <dt>Email / Grievance Desk</dt>
               <dd><a data-contact-email href="mailto:hello@sparksnstrokes.com">hello@sparksnstrokes.com</a></dd>
             </div>
             <div class="spec-row">
-              <dt>Location</dt>
-              <dd data-city-state>Bengaluru, Karnataka, India</dd>
+              <dt>Country</dt>
+              <dd data-city-state>India</dd>
             </div>
             <div class="spec-row" id="phone-row" hidden>
               <dt>Phone</dt>
@@ -138,8 +136,8 @@
               <dd class="mono" data-gstin></dd>
             </div>
             <div class="spec-row">
-              <dt>Response Hours</dt>
-              <dd>Mon – Sat, 10:00 – 19:00 IST</dd>
+              <dt>Response &amp; Grievance SLA</dt>
+              <dd>Acknowledgement within 48 hours · Resolution within 30 days</dd>
             </div>
           </dl>
         </article>

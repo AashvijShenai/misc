@@ -22,8 +22,8 @@ import {
 export const CSP_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data: https://*.razorpay.com",
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com",
   "connect-src 'self' https://lumberjack.razorpay.com https://api.razorpay.com https://challenges.cloudflare.com",
@@ -485,7 +485,7 @@ async function handleProductPage(request, env, slug, overrides = {}) {
 
   const url = new URL(request.url);
   if (!item) {
-    const notFoundAsset = await env.ASSETS.fetch(new Request(new URL("/404.html", url), request));
+    const notFoundAsset = await env.ASSETS.fetch(new Request(new URL("/404", url), request));
     return applySecurityHeaders(
       new Response(notFoundAsset.body, {
         status: 404,
@@ -494,7 +494,7 @@ async function handleProductPage(request, env, slug, overrides = {}) {
     );
   }
 
-  const productAsset = await env.ASSETS.fetch(new Request(new URL("/product.html", url), request));
+  const productAsset = await env.ASSETS.fetch(new Request(new URL("/product", url), request));
   const titleText = `${item.name} — ${config.brandName}`;
   const descText = item.shortLine || config.tagline;
 
