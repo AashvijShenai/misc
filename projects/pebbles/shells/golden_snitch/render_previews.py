@@ -191,11 +191,14 @@ views = [
     ("_v_iso.png",   (-210, -240, 175), (0, -4, 34), 210.0),
     ("_v_front.png", (0, -300, 42),     (0, 0, 40),  205.0),
     ("_v_side.png",  (300, 0, 42),      (0, 0, 40),  170.0),
-    ("_v_top.png",   (0, 0, 320),       (0, -4, 0),  210.0),
+    ("_v_top.png",   (0, 0, 320),       (0, 0, 0),   210.0),
 ]
 for fn, loc, t, scale in views:
     oc_d.ortho_scale = scale; oc.location = loc
-    oc.rotation_euler = (Vector(t) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    if fn == "_v_top.png":
+        oc.rotation_euler = (0.0, 0.0, 0.0)
+    else:
+        oc.rotation_euler = (Vector(t) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     sc_d.render.filepath = os.path.join(PREV, fn)
     bpy.ops.render.render(write_still=True)
 
@@ -312,14 +315,14 @@ print("BLENDER_PREVIEWS_DONE")
     bg = Image.new("RGBA", raw.size, (245, 244, 240, 255)); bg.paste(raw, (0, 0), raw)
     exp = bg.convert("RGB"); ed = ImageDraw.Draw(exp)
     ed.text((44, 30), "Golden Snitch Pebble — Exploded Assembly (Soldered-Only Edition)", font=lf(32), fill=(24, 26, 28))
-    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +182.7 mV Hall Swing  |  163.3 mm Wingspan", font=lr(18), fill=(80, 86, 92))
+    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +182.7 mV Hall Swing  |  163.4 mm Wingspan", font=lr(18), fill=(80, 86, 92))
     callouts = [
         (anc["snitch"], 150, "1. Fluted Golden Snitch Top Half + Snap-In S-Wave Wings", "Silk Gold PLA (0.12 mm, 60 mm/s). Twin keyed rectangular sockets lock double-sided wings with zero droop."),
         (anc["ball"],   335, "2. Solid Ø 22.0 mm Chrome Steel Core + Alignment Ring", "44 g ferromagnetic ball drops inside the shell (0.22 mm clearance) for weighty balance & crisp +182.7 mV detection."),
-        (anc["deck"],   520, "3. Slim Clean Octagon Top Deck (top_deck.stl)", "Prints Top-Face-Down on Textured PEI (0 supports). Visible top 26×0.5 mm Maker's Mark, front dimple & 11.4 mm wire notch."),
+        (anc["deck"],   520, "3. Slim Clean Octagon Top Deck (top_deck.stl)", "Prints Top-Face-Down on Textured PEI (0 supports). Front-center 26×0.5 mm Maker's Mark, rear dimple & 11.4 mm wire notch."),
         (anc["diff"],   705, "4. Retained 1-Piece Frosted Halo+Cup Diffuser", "Natural White PLA (0.40 mm 2-layer halo + 0.80 mm cup floor). Inserts from underneath top_deck so it never pops out."),
         (anc["elec"],   890, "5. Direct-Soldered Electronics (Zero Breadboard)", "8-Bit WS2812B ring + SS49E + Ø6×3 magnet, rear ESP32-C3 SuperMini, left 470 µF 25V (Ø10×17 mm) cap, right 330 Ω."),
-        (anc["plinth"], 1075,"6. Base Plinth + Flared Wire Trench (base_plinth.stl)", "Flared 8.5→10.5→11 mm full-depth trench (14 mm exit height) for 6 thick wires + splayed SS49E legs. M3×12 under feet."),
+        (anc["plinth"], 1075,"6. Base Plinth + Flared Wire Trench (base_plinth.stl)", "Flared 8.5→10.5→11 mm trench (13.4 mm ceiling clearance; 10.6 mm under rear dimple) for 6 wires + splayed SS49E legs."),
     ]
     box_x, box_w, box_h = 1010, 740, 108
     for (tx, ty), by, title, sub in callouts:

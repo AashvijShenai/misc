@@ -17,7 +17,7 @@ Generates 4 strictly 2-manifold (0 non-manifold edges), print-ready Silk Gold PL
      faces print glossy & support-scar-free at 0.12 mm layer height!
 
 Also runs an explicit geometric clearance simulation of the assembled winged Snitch in BOTH
-the Active glowing nest (Y = -0.50 mm) and the Resting front dimple (Y = -29.50 mm) against
+the Active glowing nest (Y = -1.50 mm) and the Resting rear dimple (Y = +30.00 mm) against
 the Z = 18.00 mm octagon top deck.
 """
 
@@ -69,7 +69,7 @@ COLLAR_R = 2.65
 # Base octagon assembly heights (from build_base_freecad.py)
 DECK_TOP_Z = 18.00
 Y_ACTIVE = -1.50
-Y_REST = -30.50
+Y_REST = 30.00
 ORB_CENTER_ACTIVE_Z = 24.20        # CUP_FLOOR_TOP_Z (11.95) + CUP_SEAT_R (12.25)
 ORB_CENTER_REST_Z = 26.65          # DECK_TOP_Z (18.00) - 3.60 + 12.25
 

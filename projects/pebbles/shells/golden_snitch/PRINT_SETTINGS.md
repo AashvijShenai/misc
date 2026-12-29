@@ -1,4 +1,4 @@
-# Bambu Lab A1 Print Settings — Golden Snitch Pebble (`v1.1`)
+# Bambu Lab A1 Print Settings — Golden Snitch Pebble (`v1.2`)
 
 Target printer: **Bambu Lab A1** (`0.40 mm` nozzle, `0.42 mm` line width, Textured PEI plate, no AMS required).
 Project file: [`golden_snitch_a1_plates.3mf`](file:///usr/local/google/home/aashvij/playground/3d/projects/pebbles/shells/golden_snitch/golden_snitch_a1_plates.3mf).
@@ -9,7 +9,7 @@ Project file: [`golden_snitch_a1_plates.3mf`](file:///usr/local/google/home/aash
 
 | Plate | Object | Filament | Layer Height | Walls / Generator | Infill | Outer Wall Speed | Supports & Brim |
 | :-: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **1** | `Top_Deck_FaceDown` *(already inverted on `Z = 0`, top Maker's Mark)* | Matte Dark Walnut / Charcoal PLA | `0.20 mm` | `3` / Arachne | `10%` Gyroid | `150 mm/s` | **Supports: OFF**, Brim: None |
+| **1** | `Top_Deck_FaceDown` *(already inverted on `Z = 0`, front-center Maker's Mark)* | Matte Dark Walnut / Charcoal PLA | `0.20 mm` | `3` / Arachne | `10%` Gyroid | `150 mm/s` | **Supports: OFF**, Brim: None |
 | **1** | `Base_Plinth` *(flat on `Z = 0`)* | Matte Dark Walnut / Charcoal PLA | `0.20 mm` | `3` / Arachne | `10%` Gyroid | `150 mm/s` | **Supports: OFF**, Brim: None |
 | **2** | `Halo_Cup_Diffuser` *(already inverted on `Z = 0`)* | Natural / Translucent White PLA | `0.20 mm` | `2` / Arachne | **`100%` Rectilinear** | `120 mm/s` | **Supports: OFF**, Brim: None |
 | **3** | `Snitch_Top_Half` *(equator flat on `Z = 0`)* | Silk Gold PLA | **`0.12 mm`** | `2` / Arachne | `10%` Gyroid | **`60 mm/s`** | **Supports: OFF**, Brim: None |

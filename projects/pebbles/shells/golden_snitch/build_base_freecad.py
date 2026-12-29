@@ -5,18 +5,18 @@
 Hardware Envelope (all soldered directly with 26-28 AWG silicone wire):
   - Slim Clean Octagon: circumradius R = 51.0 mm (94.24 mm flat-to-flat x 18.00 mm tall)
     (~49% smaller footprint and 4.0 mm slimmer than the original v4.0 breadboard box!)
-  - Active Nest at (0.0, -0.50 mm):
+  - Active Nest at (0.0, -1.50 mm):
       * 1x 8-Bit WS2812B Ring (OD 32.0 / ID 18.0 mm, R_led = 12.50 mm) at Z = 10.20..13.00 mm
       * 1x Central Offset Nodal Flux-Nulling Hall Tower (R = 8.40 mm):
           - Dia 6.0x3.0 mm Neodymium bias magnet at dy = -3.92 mm, Z = 6.30..9.30 mm
           - Bare TO-92 SS49E linear Hall sensor at dy = +0.15 mm, Z = 9.40..11.00 mm
       * 1x Snap-in 1-piece frosted White PLA `halo_cup_diffuser.stl` (0.40 mm glowing halo rim +
         0.80 mm thin cup bowl floor above SS49E; inserts from underneath top_deck so it never pops out)
-  - Resting Dimple at (0.0, -29.50 mm): quiet sunken spherical pocket on the clean front octagon face
+  - Resting Dimple at (0.0, +30.00 mm): quiet sunken spherical pocket on the rear octagon face (above ESP32-C3; direct-soldered wires only)
   - Rear ESP32-C3 SuperMini cradle (18.0 x 22.52 mm) at X = 0, Y = +19.92..+42.84 mm with flush USB-C bezel
-  - Left flank bay: 470 uF electrolytic cap (Dia 8.0 x 12.5 mm, laid flat) retaining ribs
-  - 4x recessed M3x12 counterbored corner bosses at (+/-27.5, +/-27.5 mm) under Dia 10 mm silicone feet
-  - Maker's Mark: `subtractive` deboss (26.0 x 0.45 mm) centered on Z=0 underside of `base_plinth`
+  - Left flank bay: 470 uF 25V electrolytic cap (fits Dia 8x12 through Dia 10x17 mm, laid flat) retaining ribs
+  - 4x recessed M3x12 counterbored corner bosses at (+/-26.0, +/-26.0 mm) under Dia 10 mm silicone feet
+  - Maker's Mark: `subtractive` deboss (26.0 x 0.50 mm) centered on the front top flat of `top_deck` at (0.0, -31.5 mm)
 """
 
 import math
@@ -63,11 +63,11 @@ M3_TAP_R = 1.425                   # Dia 2.85 mm direct M3 thread-forming bore
 
 # Active Nest & Resting Dimple Centers (X = 0)
 Y_ACTIVE = -1.50                   # Visually centered glowing Snitch nest (+1 mm extra wire-bend room in front of ESP32)
-Y_REST = -30.50                    # Quiet front sunken resting dimple
+Y_REST = 30.00                     # Quiet rear sunken resting dimple (dead-center on rear flat strip, above ESP32-C3)
 
 # Weighted Golden Snitch Shell & Steel Core Reference (shared with build_snitch_blender.py!)
 STEEL_BALL_R = 11.00               # Solid Dia 22.00 mm chrome steel ball (44 g)
-SNITCH_SHELL_BOT_THICK = 1.00      # Smooth thin south pole -> +204 mV Hall swing (3.4x gate!)
+SNITCH_SHELL_BOT_THICK = 1.00      # Smooth thin south pole -> +182.7 mV Hall swing (3.0x gate!)
 SNITCH_EQUATOR_R = 13.00           # ~Dia 26.0 mm outer fluted Snitch orb
 CUP_FLOOR_THICK = 0.80             # 4 solid layers above SS49E (0.15 mm air gap below floor)
 CUP_SEAT_R = 12.25                 # Snug spherical lower contour matching 1.0 mm shell over R=11 ball + 0.25 clearance
@@ -319,7 +319,7 @@ def build_top_deck(print_orientation=False):
 
     # Also pocket the rear rabbet wall in top_deck over the USB-C cable bezel if needed (Z=10..12)
     # Wait: top_deck rabbet groove clears rab_out..rab_in; check USB-C cable top (Z=9.5 < 10.0) -> clear!
-    # 4. Internal resting-dimple boss so the front sunken cup has a thick 1.40 mm solid floor (0.0 hole!)
+    # 4. Internal resting-dimple boss so the rear sunken cup has a thick 1.60 mm solid floor (0.0 hole!)
     rest_boss = Part.makeCylinder(10.80, 15.80 - 12.80, App.Vector(0.0, Y_REST, 12.80))
     deck = deck.fuse(rest_boss)
 
@@ -329,7 +329,7 @@ def build_top_deck(print_orientation=False):
     baffle = Part.makeCylinder(r_baffle_out, 16.00 - 13.85, App.Vector(0.0, Y_ACTIVE, 13.85)).cut(
         Part.makeCylinder(r_flange_bore, 3.00, App.Vector(0.0, Y_ACTIVE, 13.60))
     )
-    # Wide rear baffle notch (11.4 x 2.6 mm) -> 14.0 mm total vertical exit height (Z = 2.20..16.20 mm) for 6 thick wires!
+    # Wide rear baffle notch (11.4 x 2.6 mm) -> 13.4 mm vertical clearance to Z = 15.60 ceiling (10.6 mm under rear rest_boss)
     baffle = baffle.cut(Part.makeBox(11.40, 6.00, 2.80, App.Vector(-5.70, Y_ACTIVE + 13.50, 13.50)))
     deck = deck.fuse(baffle)
 
@@ -339,7 +339,7 @@ def build_top_deck(print_orientation=False):
     # Underside retention recess (Z = 15.00..17.20 mm, R = 17.66 mm)
     deck = deck.cut(Part.makeCylinder(r_flange_bore, 17.25 - 14.50, App.Vector(0.0, Y_ACTIVE, 14.50)))
 
-    # 7. Quiet sunken front resting dimple (Y = -29.50 mm, depth = 3.60 mm)
+    # 7. Quiet sunken rear resting dimple (Y = +30.00 mm, depth = 3.60 mm)
     rest_sph = Part.makeSphere(CUP_SEAT_R, App.Vector(0.0, Y_REST, CUP_CENTER_REST_Z))
     deck = deck.cut(rest_sph)
 
@@ -351,14 +351,14 @@ def build_top_deck(print_orientation=False):
         # Blind M3 direct-tap bore Z = 9.90..15.80 mm (5.9 mm thread engagement; keeps 2.2 mm unbroken top skin!)
         deck = deck.cut(Part.makeCylinder(M3_TAP_R, 15.80 - 9.90, App.Vector(bx, by, 9.90)))
 
-    # 9. Mandatory Maker's Mark: Visible subtractive deboss centered on the clean rear top header (applied BEFORE flip!)
+    # 9. Mandatory Maker's Mark: Visible subtractive deboss centered on the clean front top flat (applied BEFORE flip!)
     deck = apply_maker_mark(
         deck,
         mode="subtractive",
         face="top",
         width_mm=26.0,
         depth_mm=0.50,
-        offset_uv=(0.0, 31.5),
+        offset_uv=(0.0, -31.5),
     )
 
     if print_orientation:
@@ -373,9 +373,10 @@ def verify_hall_magnetostatics():
     hx, hy, hz = 0.0, Y_ACTIVE + HALL_OFFSET_Y, HALL_BOT_Z + 0.75
     mx, my, mz = 0.0, Y_ACTIVE + MAG_OFFSET_Y, MAG_BOT_Z + 1.50
     cx, cy, cz = 0.0, Y_ACTIVE, STEEL_BALL_ACTIVE_Z
+    rx, ry, rz = 0.0, Y_REST, DECK_TOP_Z - REST_DEPTH + 0.10 + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R
     Br_T, R, L, nr, nphi = 1.25, 3.0, 3.0, 10, 28
     a = STEEL_BALL_R * 1e-3
-    bz0 = bzi = 0.0
+    bz0 = bzi = bzr = 0.0
     for sgn, z_face in [(+1.0, mz + L / 2.0), (-1.0, mz - L / 2.0)]:
         for ir in range(nr):
             r_mid = (ir + 0.5) * (R / nr)
@@ -386,20 +387,28 @@ def verify_hall_magnetostatics():
                 sx, sy, sz = mx + r_mid * math.cos(phi), my + r_mid * math.sin(phi), z_face
                 dx0, dy0, dz0 = (hx - sx)*1e-3, (hy - sy)*1e-3, (hz - sz)*1e-3
                 bz0 += qm * dz0 / ((dx0*dx0 + dy0*dy0 + dz0*dz0) ** 1.5)
-                vx, vy, vz = (sx - cx)*1e-3, (sy - cy)*1e-3, (sz - cz)*1e-3
-                d = math.sqrt(vx*vx + vy*vy + vz*vz)
-                sq = -(a / d) * qm
-                fp = (a * a) / (d * d)
-                dxi, dyi, dzi = hx*1e-3 - (cx*1e-3 + fp*vx), hy*1e-3 - (cy*1e-3 + fp*vy), hz*1e-3 - (cz*1e-3 + fp*vz)
-                bzi += sq * dzi / ((dxi*dxi + dyi*dyi + dzi*dzi) ** 1.5)
-                dxc, dyc, dzc = (hx - cx)*1e-3, (hy - cy)*1e-3, (hz - cz)*1e-3
-                bzi += (-sq) * dzc / ((dxc*dxc + dyc*dyc + dzc*dzc) ** 1.5)
+                for is_rest, (bx, by, bz) in ((False, (cx, cy, cz)), (True, (rx, ry, rz))):
+                    vx, vy, vz = (sx - bx)*1e-3, (sy - by)*1e-3, (sz - bz)*1e-3
+                    d = math.sqrt(vx*vx + vy*vy + vz*vz)
+                    sq = -(a / d) * qm
+                    fp = (a * a) / (d * d)
+                    dxi, dyi, dzi = hx*1e-3 - (bx*1e-3 + fp*vx), hy*1e-3 - (by*1e-3 + fp*vy), hz*1e-3 - (bz*1e-3 + fp*vz)
+                    delta = sq * dzi / ((dxi*dxi + dyi*dyi + dzi*dzi) ** 1.5)
+                    dxc, dyc, dzc = (hx - bx)*1e-3, (hy - by)*1e-3, (hz - bz)*1e-3
+                    delta += (-sq) * dzc / ((dxc*dxc + dyc*dyc + dzc*dzc) ** 1.5)
+                    if is_rest:
+                        bzr += delta
+                    else:
+                        bzi += delta
     b_bias = bz0 * 1e4
     db = bzi * 1e4
     dv = db * 1.45
-    print(f"  [Hall Physics] Idle Bias B_z = {b_bias:+.1f} G | dB_z = {db:+.1f} G | dV = {dv:+.1f} mV (gate >= 60 mV)")
+    db_r = bzr * 1e4
+    dv_r = db_r * 1.45
+    print(f"  [Hall Physics] Idle Bias B_z = {b_bias:+.1f} G | Active dB_z = {db:+.1f} G (dV = {dv:+.1f} mV, gate >= 60 mV) | Resting dB_z = {db_r:+.2f} G (dV = {dv_r:+.2f} mV)")
     assert abs(b_bias) < 550.0 and abs(b_bias + db) < 620.0, "SS49E saturation!"
     assert abs(dv) >= 180.0, f"Hall swing too weak: {dv:.1f} mV"
+    assert abs(dv_r) < 10.0, f"Resting crosstalk too high: {dv_r:.2f} mV"
 
 
 def audit_bed_and_islands(shape, name, min_bed_area_mm2=150.0):
