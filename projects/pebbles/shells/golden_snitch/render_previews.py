@@ -124,6 +124,10 @@ def add_assembled_snitch(center, m_gold, m_wing):
     top_o, bot_o, _ = sb.build_snitch_hemispheres()
     for o in (top_o, bot_o):
         o.data.materials.append(m_gold); o.parent = root; smooth_obj(o)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=sb.STEEL_BALL_R, location=(0, 0, 0))
+    ball_o = bpy.context.active_object; smooth_obj(ball_o)
+    ball_o.data.materials.append(make_mat("ChromeBall", (0.84, 0.86, 0.90), rough=0.10, met=0.98))
+    ball_o.parent = root
     wr = sb.build_swave_wing_right("WR_Asm")
     wl = wr.copy(); wl.data = wr.data.copy()
     bpy.context.collection.objects.link(wl)
@@ -159,7 +163,7 @@ for k in range(8):
     lo = bpy.data.objects.new(f"L{{k}}", ld); lo.location = (13.2*math.cos(a), -1.5 + 13.2*math.sin(a), 20.5)
     bpy.context.collection.objects.link(lo)
 
-add_assembled_snitch(Vector((0, -1.5, 24.20)), m_gold, m_wing)
+add_assembled_snitch(Vector((0, -1.5, sb.ORB_CENTER_ACTIVE_Z)), m_gold, m_wing)
 
 cd = bpy.data.cameras.new("C"); cd.lens = 52.0; cd.dof.use_dof = True; cd.dof.aperture_fstop = 5.6
 c = bpy.data.objects.new("C", cd); c.location = (-66, -290, 112)
@@ -183,7 +187,7 @@ dk2 = import_stl("top_deck.stl", m_dark2, smooth=False)
 dk2.rotation_euler = (math.pi, 0, 0); dk2.location = (0, 0, 18.0)
 df2 = import_stl("halo_cup_diffuser.stl", m_diff2, smooth=True)
 df2.rotation_euler = (math.pi, 0, 0); df2.location = (0, -1.5, 18.0)
-add_assembled_snitch(Vector((0, -1.5, 24.20)), m_gold2, m_gold2)
+add_assembled_snitch(Vector((0, -1.5, sb.ORB_CENTER_ACTIVE_Z)), m_gold2, m_gold2)
 
 oc_d = bpy.data.cameras.new("OC"); oc_d.type = "ORTHO"
 oc = bpy.data.objects.new("OC", oc_d); bpy.context.collection.objects.link(oc); sc_d.camera = oc
@@ -247,7 +251,7 @@ dk_e = import_stl("top_deck.stl", m_dw, smooth=False); dk_e.rotation_euler=(math
 df_e = import_stl("halo_cup_diffuser.stl", m_wh, smooth=True); df_e.rotation_euler=(math.pi,0,0); df_e.location=(0, -1.5, Z_DF + 18.0)
 
 sb_o = import_stl("snitch_bottom_half.stl", m_sg, smooth=True); sb_o.rotation_euler=(math.pi,0,0); sb_o.location=(0, -1.5, Z_SB)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=11.0, location=(0, -1.5, Z_BALL))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=sb.STEEL_BALL_R, location=(0, -1.5, Z_BALL))
 bl = bpy.context.active_object; smooth_obj(bl); bl.data.materials.append(m_st)
 st_o = import_stl("snitch_top_half.stl", m_sg, smooth=True); st_o.location=(0, -1.5, Z_ST)
 
@@ -293,7 +297,7 @@ print("BLENDER_PREVIEWS_DONE")
     pad, cap = 16, 34
     sheet = Image.new("RGB", (2*800 + 3*pad, 64 + 2*(600+cap) + 3*pad), (242, 240, 236))
     dr = ImageDraw.Draw(sheet)
-    dr.text((pad, 16), "Golden Snitch Pebble — 4-View Diagnostic Sheet (94.2 × 94.2 × 18 mm Octagon + 163 mm Span)", font=lf(24), fill=(26, 28, 30))
+    dr.text((pad, 16), "Golden Snitch Pebble — 4-View Diagnostic Sheet (94.2 × 94.2 × 18 mm Octagon + 165 mm Span)", font=lf(24), fill=(26, 28, 30))
     panels = [("_v_iso.png", "Isometric"), ("_v_front.png", "Front Orthographic"), ("_v_side.png", "Right Side Orthographic"), ("_v_top.png", "Top Orthographic")]
     for i, (fn, lbl) in enumerate(panels):
         r, c = divmod(i, 2)
@@ -301,12 +305,12 @@ print("BLENDER_PREVIEWS_DONE")
         sheet.paste(Image.open(os.path.join(prev_dir, fn)).convert("RGB"), (x, y))
         dr.rectangle([x, y+600, x+800, y+600+cap], fill=(34, 36, 40))
         dr.text((x+12, y+607), lbl, font=lf(16), fill=(242, 240, 236))
-    # Paste crisp small base-interior inset (showing flared wire trench + 470uF 10x17 cap bay)
-    bot_im = Image.open(os.path.join(prev_dir, "base_interior_closeup.png")).convert("RGB").resize((248, 186), Image.Resampling.LANCZOS)
-    bx, by = pad + 800 + pad + 538, 64 + pad + 600 + cap + pad + 12
+    # Paste crisp small base-interior inset in bottom-left (keeps both swept-back wingtips unobstructed)
+    bot_im = Image.open(os.path.join(prev_dir, "base_interior_closeup.png")).convert("RGB").resize((220, 165), Image.Resampling.LANCZOS)
+    bx, by = pad + 800 + pad + 14, 64 + pad + 600 + cap + pad + 600 - 165 - 14
     sheet.paste(bot_im, (bx, by))
-    dr.rectangle([bx, by, bx+248, by+186], outline=(40, 42, 46), width=2)
-    dr.text((bx+6, by+164), "Interior Wire Trench & Cap", font=lf(13), fill=(24, 24, 24))
+    dr.rectangle([bx, by, bx+220, by+165], outline=(40, 42, 46), width=2)
+    dr.text((bx+6, by+144), "Interior Wire Trench & Cap", font=lf(12), fill=(24, 24, 24))
     sheet.save(os.path.join(prev_dir, "diagnostic_views.png"))
 
     # Compose labeled exploded diagram
@@ -315,12 +319,12 @@ print("BLENDER_PREVIEWS_DONE")
     bg = Image.new("RGBA", raw.size, (245, 244, 240, 255)); bg.paste(raw, (0, 0), raw)
     exp = bg.convert("RGB"); ed = ImageDraw.Draw(exp)
     ed.text((44, 30), "Golden Snitch Pebble — Exploded Assembly (Soldered-Only Edition)", font=lf(32), fill=(24, 26, 28))
-    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +182.7 mV Hall Swing  |  163.4 mm Wingspan", font=lr(18), fill=(80, 86, 92))
+    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +339.0 mV Hall Swing  |  Option A Spine-Down Wings", font=lr(18), fill=(80, 86, 92))
     callouts = [
-        (anc["snitch"], 150, "1. Fluted Golden Snitch Top Half + Snap-In S-Wave Wings", "Silk Gold PLA (0.12 mm, 60 mm/s). Twin keyed rectangular sockets lock double-sided wings with zero droop."),
-        (anc["ball"],   335, "2. Solid Ø 22.0 mm Chrome Steel Core + Alignment Ring", "44 g ferromagnetic ball drops inside the shell (0.22 mm clearance) for weighty balance & crisp +182.7 mV detection."),
+        (anc["snitch"], 150, "1. Fluted Golden Snitch Top Half + Option A Wings", "Silk Gold PLA (0.12 mm, 60 mm/s, 100% solid). Flat-faced 3.4×2.4 mm keyed sockets + 25-flute smooth spine-down wings."),
+        (anc["ball"],   335, "2. Solid 7/8\" (Ø 22.225 mm) Steel Core + Align Ring", "45 g ball sits inside a captive Ø 14.5 mm bottom window right on the diffuser floor for +339 mV Hall detection."),
         (anc["deck"],   520, "3. Slim Clean Octagon Top Deck (top_deck.stl)", "Prints Top-Face-Down on Textured PEI (0 supports). Front-center 26×0.5 mm Maker's Mark, rear dimple & 11.4 mm wire notch."),
-        (anc["diff"],   705, "4. Retained 1-Piece Frosted Halo+Cup Diffuser", "Natural White PLA (0.40 mm 2-layer halo + 0.80 mm cup floor). Inserts from underneath top_deck so it never pops out."),
+        (anc["diff"],   705, "4. Retained 1-Piece Frosted Halo+Cup Diffuser", "Natural White PLA (0.40 mm 2-layer halo + widened cup, 0.80 mm floor). Inserts from underneath top_deck."),
         (anc["elec"],   890, "5. Direct-Soldered Electronics (Zero Breadboard)", "8-Bit WS2812B ring + SS49E + Ø6×3 magnet, rear ESP32-C3 SuperMini, left 470 µF 25V (Ø10×17 mm) cap, right 330 Ω."),
         (anc["plinth"], 1075,"6. Base Plinth + Flared Wire Trench (base_plinth.stl)", "Flared 8.5→10.5→11 mm trench (13.4 mm ceiling clearance; 10.6 mm under rear dimple) for 6 wires + splayed SS49E legs."),
     ]

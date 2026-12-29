@@ -9,7 +9,7 @@ TOOLS_DIR = os.path.abspath(os.path.join(PROJECT_DIR, "..", "..", "..", "..", "t
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
-from bambu_3mf_packager import TREE_SLIM_PLATE_ONLY, ZERO_SUPPORT, pack_bambu_3mf
+from bambu_3mf_packager import ZERO_SUPPORT, pack_bambu_3mf
 
 FILAMENTS = [
     {"id": 1, "name": "Matte Dark Walnut / Charcoal PLA (Octagon Base)", "hex": "#3B322C"},
@@ -48,17 +48,23 @@ SNITCH_ORB_OVERRIDES = {
 }
 
 SNITCH_WING_OVERRIDES = {
-    **TREE_SLIM_PLATE_ONLY,
-    "layer_height": "0.12",
-    "wall_loops": "2",
-    "wall_generator": "arachne",
-    "sparse_infill_density": "10%",
-    "outer_wall_speed": "60",  # Glossy Silk Gold finish on both sculpted sides!
-    "support_threshold_angle": "30",
-    "support_top_z_distance": "0.18",
+    "enable_support": "1",
+    "support_type": "normal(auto)",
+    "support_style": "snug",
+    "support_on_build_plate_only": "1",
+    "support_threshold_angle": "35",
+    "support_top_z_distance": "0.16",
     "support_interface_top_layers": "2",
+    "support_interface_spacing": "0.15",
+    "support_interface_pattern": "concentric",
+    "layer_height": "0.12",
+    "wall_loops": "3",
+    "wall_generator": "arachne",
+    "sparse_infill_density": "100%",
+    "sparse_infill_pattern": "rectilinear",
+    "outer_wall_speed": "60",  # Glossy Silk Gold finish on both sculpted sides!
     "brim_type": "outer_only",
-    "brim_width": "4",
+    "brim_width": "8",
 }
 
 PART_SPECS = [
@@ -96,7 +102,7 @@ PLATES = [
         "plate_id": 3,
         "name": "P3_Golden_Snitch_Silk_Gold",
         "short_title": "Plate 3: Golden Snitch & Wings",
-        "subtitle": "Silk Gold PLA | 0.12 mm | 60 mm/s | Slim Tree Supports on Wings",
+        "subtitle": "Silk Gold PLA | 0.12 mm | 60 mm/s | 100% Solid | Snug Spine Supports",
         "auto_items": ["Snitch_Top_Half", "Snitch_Bottom_Half", "Snitch_Align_Ring", "Wing_Right_SWave", "Wing_Left_SWave"],
     },
 ]
@@ -104,7 +110,7 @@ PLATES = [
 
 def main() -> None:
     pack_bambu_3mf(
-        namespace_tag="pebbles.golden_snitch.v10",
+        namespace_tag="pebbles.golden_snitch.v13",
         title="Pebbles — Golden Snitch Edition (Slim Octagon + S-Wave Wings) — Bambu A1",
         subtitle="3 Plates (94.2 mm Octagon + Frosted Diffuser + Silk Gold Snitch) | Soldered-Only",
         filaments=FILAMENTS,

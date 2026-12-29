@@ -66,11 +66,13 @@ Y_ACTIVE = -1.50                   # Visually centered glowing Snitch nest (+1 m
 Y_REST = 30.00                     # Quiet rear sunken resting dimple (dead-center on rear flat strip, above ESP32-C3)
 
 # Weighted Golden Snitch Shell & Steel Core Reference (shared with build_snitch_blender.py!)
-STEEL_BALL_R = 11.00               # Solid Dia 22.00 mm chrome steel ball (44 g)
-SNITCH_SHELL_BOT_THICK = 1.00      # Smooth thin south pole -> +182.7 mV Hall swing (3.0x gate!)
-SNITCH_EQUATOR_R = 13.00           # ~Dia 26.0 mm outer fluted Snitch orb
+STEEL_BALL_R = 11.1125             # Solid 7/8" (Dia 22.225 mm) chrome steel ball (44-45 g)
+SNITCH_SHELL_BOT_THICK = 0.00      # Captive Dia 14.5 mm south-pole window -> steel ball sits directly on diffuser floor (+339 mV!)
+SNITCH_ORB_BASE_R = 12.60          # Smooth lower gold seat radius above bottom window
+SNITCH_EQUATOR_R = 13.55           # Dia 27.1 mm outer fluted Snitch orb equator
+SNITCH_BOT_CUT_Z = -9.00           # Bottom window cut plane relative to ball center (Dia 14.5 mm opening, 100% captive)
 CUP_FLOOR_THICK = 0.80             # 4 solid layers above SS49E (0.15 mm air gap below floor)
-CUP_SEAT_R = 12.25                 # Snug spherical lower contour matching 1.0 mm shell over R=11 ball + 0.25 clearance
+CUP_SEAT_R = 12.25                 # Existing top_deck rear resting dimple radius (kept unchanged for Plate 1 compatibility!)
 
 # 8-Bit WS2812B Ring & Offset Nodal Flux-Nulling Hall Tower
 RING_OUTER_R = 16.00               # OD 32.0 mm
@@ -84,12 +86,12 @@ HALL_OFFSET_Y = 0.15               # SS49E centered at Y_ACTIVE + 0.15 mm
 HALL_BOT_Z = 9.40                  # SS49E body spans Z = 9.40..11.00 mm (die center Z = 10.15 mm)
 TOWER_TOP_Z = 11.00
 
-# Diffuser & Active Cup Vertical Anchor
+# Diffuser & Active Cup Vertical Anchor (steel ball rests directly on Z = 11.95 mm diffuser floor!)
 CUP_FLOOR_BOT_Z = 11.15            # 0.15 mm clearance above SS49E / tower top
 CUP_FLOOR_TOP_Z = CUP_FLOOR_BOT_Z + CUP_FLOOR_THICK  # 11.95 mm
-SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z + 0.10         # 12.05 mm
-STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 24.05 mm
-CUP_CENTER_ACTIVE_Z = CUP_FLOOR_TOP_Z + CUP_SEAT_R   # 24.20 mm
+SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z                # 11.95 mm direct contact
+STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 23.0625 mm
+CUP_CENTER_ACTIVE_Z = STEEL_BALL_ACTIVE_Z            # 23.0625 mm
 
 # Resting Dimple Depth (3.60 mm below Z = 18.00 mm -> rim radius = 8.70 mm)
 REST_DEPTH = 3.60
@@ -239,31 +241,43 @@ def build_base_plinth():
     return plinth.removeSplitter()
 
 
+def _smoothstep(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
 def build_halo_cup_diffuser(print_orientation=False):
-    """Builds the 1-piece frosted White PLA snap-in glowing halo + thin-floor Active Cup.
-    Inserts from underneath `top_deck` so the top lip sits 100% flush and never pulls loose!
+    """Builds the 1-piece frosted White PLA snap-in glowing halo + widened support-free Active Cup.
+    Keeps the exact same outer flange (R = 16.20 / 17.50 mm) for Plate 1 `top_deck` compatibility,
+    while widening the inner bowl so the Dia 22.225 mm steel ball drops through the Snitch's captive
+    Dia 14.5 mm bottom window straight onto the Z = 11.95 mm floor (+339 mV Hall swing!).
     """
-    # Revolve exact 2D profile around Z axis (centered at (0, Y_ACTIVE) in assembled frame)
-    # 1. Outer retained flange (Z = 16.40..17.20 mm, R = 16.20..17.50 mm)
-    # 2. Flush glowing halo rim (Z = 17.60..18.00 mm, R = 10.55..16.20 mm, 0.40 mm = 2 layers!)
-    # 3. Spherical Active Cup bowl curving down from rim to 0.80 mm flat bottom above SS49E
     pts = []
-    # Start at inner axis bottom of cup floor (Z = 11.95 mm)
-    r_pole_flat = 4.60
+    r_pole_flat = 6.70
     pts.append(App.Vector(0.0, 0.0, CUP_FLOOR_TOP_Z))
     pts.append(App.Vector(r_pole_flat, 0.0, CUP_FLOOR_TOP_Z))
 
-    # Inner spherical bowl surface rising up to Z = 17.60 mm (smooth blend from flat pole)
-    z_start = CUP_CENTER_ACTIVE_Z - math.sqrt(CUP_SEAT_R ** 2 - r_pole_flat ** 2)
-    z_rim = DECK_TOP_Z
-    n_arc = 18
-    for i in range(1, n_arc + 1):
-        t = i / float(n_arc)
-        zi = z_start + (z_rim - z_start) * t
-        ri = math.sqrt(max(0.0, CUP_SEAT_R ** 2 - (CUP_CENTER_ACTIVE_Z - zi) ** 2))
-        pts.append(App.Vector(ri, 0.0, zi))
+    # Lower self-supporting conical transitions (47.5 deg -> 51.9 deg upside-down; clears R_in = 9.00 mm LED ring!)
+    z_led_step, r_led_step = 13.05, 7.90
+    z_arc_start = 14.10
+    pts.append(App.Vector(r_led_step, 0.0, z_led_step))
 
-    # Flush glowing top halo face at Z = 18.00 mm
+    # Upper inner bowl follows R = 12.60 -> 13.55 mm gold shell (plus ridge margin) with >= 0.38 mm radial clearance
+    def inner_r_at(zi):
+        dz = zi - STEEL_BALL_ACTIVE_Z
+        nz = dz / SNITCH_ORB_BASE_R
+        rs = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
+        rg = math.sqrt(max(0.0, rs * rs - dz * dz))
+        return rg + 0.38
+
+    n_arc = 18
+    z_rim = DECK_TOP_Z
+    for i in range(n_arc + 1):
+        t = i / float(n_arc)
+        zi = z_arc_start + (z_rim - z_arc_start) * t
+        pts.append(App.Vector(inner_r_at(zi), 0.0, zi))
+
+    # Flush glowing top halo face at Z = 18.00 mm (~4.24 mm visible ring width!)
     pts.append(App.Vector(DIFF_HALO_OUT_R, 0.0, DECK_TOP_Z))
     # Step down into retained underside flange (Z = 17.20 -> 16.40 mm)
     pts.append(App.Vector(DIFF_HALO_OUT_R, 0.0, 17.20))
@@ -271,20 +285,18 @@ def build_halo_cup_diffuser(print_orientation=False):
     pts.append(App.Vector(DIFF_FLANGE_OUT_R, 0.0, 16.40))
     # Step inward underneath halo membrane (Z = 17.60 mm for 0.40 mm luminous glow!)
     pts.append(App.Vector(DIFF_HALO_OUT_R - 0.84, 0.0, 16.40))
-    pts.append(App.Vector(DIFF_HALO_OUT_R - 0.84, 0.0, DECK_TOP_Z - DIFF_HALO_MEMBRANE_T))
+    z_mem = DECK_TOP_Z - DIFF_HALO_MEMBRANE_T
+    pts.append(App.Vector(DIFF_HALO_OUT_R - 0.84, 0.0, z_mem))
 
-    # Outer spherical bowl wall stepping down with exact 0.80 mm thickness
-    r_out_top = math.sqrt(max(0.0, DIFF_CUP_OUT_R ** 2 - (CUP_CENTER_ACTIVE_Z - (DECK_TOP_Z - DIFF_HALO_MEMBRANE_T)) ** 2))
-    pts.append(App.Vector(r_out_top, 0.0, DECK_TOP_Z - DIFF_HALO_MEMBRANE_T))
-    for i in range(n_arc - 1, -1, -1):
+    # Outer bowl wall (0.80 mm thick), keeping r_out <= 8.70 mm until strictly above Z = 13.15 mm LED ring top!
+    for i in range(n_arc, -1, -1):
         t = i / float(n_arc)
-        zi = CUP_FLOOR_BOT_Z + ((DECK_TOP_Z - DIFF_HALO_MEMBRANE_T) - CUP_FLOOR_BOT_Z) * t
-        ri = math.sqrt(max(0.0, DIFF_CUP_OUT_R ** 2 - (CUP_CENTER_ACTIVE_Z - zi) ** 2))
-        if ri < r_pole_flat + 0.80:
-            break
-        pts.append(App.Vector(ri, 0.0, zi))
+        zi = z_arc_start + (z_mem - z_arc_start) * t
+        pts.append(App.Vector(inner_r_at(zi) + DIFF_CUP_WALL_T, 0.0, zi))
 
-    pts.append(App.Vector(r_pole_flat + 0.80, 0.0, CUP_FLOOR_BOT_Z))
+    pts.append(App.Vector(r_led_step + DIFF_CUP_WALL_T, 0.0, z_led_step + 0.10))
+    pts.append(App.Vector(r_led_step + DIFF_CUP_WALL_T, 0.0, z_led_step - 0.15))
+    pts.append(App.Vector(r_pole_flat + DIFF_CUP_WALL_T, 0.0, CUP_FLOOR_BOT_Z))
     pts.append(App.Vector(0.0, 0.0, CUP_FLOOR_BOT_Z))
     pts.append(pts[0])
 
@@ -407,7 +419,7 @@ def verify_hall_magnetostatics():
     dv_r = db_r * 1.45
     print(f"  [Hall Physics] Idle Bias B_z = {b_bias:+.1f} G | Active dB_z = {db:+.1f} G (dV = {dv:+.1f} mV, gate >= 60 mV) | Resting dB_z = {db_r:+.2f} G (dV = {dv_r:+.2f} mV)")
     assert abs(b_bias) < 550.0 and abs(b_bias + db) < 620.0, "SS49E saturation!"
-    assert abs(dv) >= 180.0, f"Hall swing too weak: {dv:.1f} mV"
+    assert abs(dv) >= 300.0, f"Hall swing too weak: {dv:.1f} mV"
     assert abs(dv_r) < 10.0, f"Resting crosstalk too high: {dv_r:.2f} mV"
 
 
@@ -448,7 +460,7 @@ def main():
     print("4. Running Bed-Adhesion & Floating-Island Audits (Supports = OFF)...")
     audit_bed_and_islands(plinth, "base_plinth.stl", min_bed_area_mm2=4500.0)
     audit_bed_and_islands(deck_print, "top_deck.stl (Top-Face-Down)", min_bed_area_mm2=4500.0)
-    audit_bed_and_islands(diff_print, "halo_cup_diffuser.stl (Upside-Down)", min_bed_area_mm2=350.0)
+    audit_bed_and_islands(diff_print, "halo_cup_diffuser.stl (Upside-Down)", min_bed_area_mm2=320.0)
 
     print("5. Running 3D Kelvin-Inversion Hall Magnetostatics Verification...")
     verify_hall_magnetostatics()
@@ -467,8 +479,20 @@ def main():
     # Full bulky 470 uF 25V electrolytic cap (Dia 10.0 x 17.0 mm laid flat) + thick 6-wire bundle clearance probe (6.0 x 6.0 mm)
     cap_470 = Part.makeCylinder(5.00, 17.00, App.Vector(-28.0, -10.25, 7.25), App.Vector(0, 1, 0))
     wire_bundle_probe = Part.makeBox(6.00, (y_pcb_rear - 22.52 - 0.30) - (Y_ACTIVE + 4.00), 6.00, App.Vector(-3.00, Y_ACTIVE + 4.00, 2.40))
-    snitch_active_core = Part.makeSphere(CUP_SEAT_R - 0.10, App.Vector(0.0, Y_ACTIVE, CUP_CENTER_ACTIVE_Z))
-    snitch_rest_core = Part.makeSphere(CUP_SEAT_R - 0.10, App.Vector(0.0, Y_REST, CUP_CENTER_REST_Z))
+    # Composite Snitch lower-seat probes: exposed Dia 22.225 mm ball + trimmed gold shell above z_cut = -9.00 mm
+    zc_act_probe = STEEL_BALL_ACTIVE_Z + 0.05
+    ball_act = Part.makeSphere(STEEL_BALL_R, App.Vector(0.0, Y_ACTIVE, zc_act_probe))
+    shell_act = Part.makeSphere(SNITCH_ORB_BASE_R, App.Vector(0.0, Y_ACTIVE, zc_act_probe)).common(
+        Part.makeBox(40.0, 40.0, 10.0, App.Vector(-20.0, Y_ACTIVE - 20.0, zc_act_probe + SNITCH_BOT_CUT_Z))
+    )
+    snitch_active_core = ball_act.fuse(shell_act)
+
+    zc_rest_probe = DECK_TOP_Z - SNITCH_BOT_CUT_Z + 0.10  # Gold bottom rim (r=8.82 > 8.67) rests flush on Z=18.00 dimple lip
+    ball_rest = Part.makeSphere(STEEL_BALL_R, App.Vector(0.0, Y_REST, zc_rest_probe))
+    shell_rest = Part.makeSphere(SNITCH_ORB_BASE_R, App.Vector(0.0, Y_REST, zc_rest_probe)).common(
+        Part.makeBox(40.0, 40.0, 10.0, App.Vector(-20.0, Y_REST - 20.0, zc_rest_probe + SNITCH_BOT_CUT_Z))
+    )
+    snitch_rest_core = ball_rest.fuse(shell_rest)
 
     pairs = [
         ("top_deck", deck_asm, "base_plinth", plinth),
