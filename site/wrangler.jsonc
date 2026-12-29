@@ -16,7 +16,7 @@
       "database_name": "storefront-db",
       // Replace with your real D1 database_id after running:
       // npx wrangler d1 create storefront-db
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "28fcb5ae-8434-46a1-929a-1f08b206b29c"
     }
   ],
   "vars": {
