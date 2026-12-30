@@ -26,7 +26,7 @@ new_sqlite_classes = ["TrayRoomDO"]
 [[d1_databases]]
 binding = "DB"
 database_name = "pebble-fleet-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "500c8873-e152-465d-8938-5ee793e7158e"
 migrations_dir = "migrations"
 
 [vars]
