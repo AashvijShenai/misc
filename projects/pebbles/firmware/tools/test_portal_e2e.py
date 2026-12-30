@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Real-device HTTP & Serial E2E verification harness for Pebble Setup Portal (v4.2.0).
+"""Real-device HTTP & Serial E2E verification harness for Pebble Setup Portal (v4.3.0).
 
 Run this on a laptop connected to the Pebble's SoftAP (`Pebble-XXXX`, `http://192.168.4.1`)
 and optionally wired over USB-C (`--port /dev/ttyACM0` or `COMx`) to monitor serial logs
 and assert zero panics/reboots while exercising:
   1. Captive-portal redirects (`/generate_204`, `/hotspot-detect.html`, `/favicon.ico`)
   2. Live Hall sensor telemetry (`/api/live`)
-  3. Config read (`GET /api/config`: asserts `fw == 4.2.0` & `8` peer slots)
-  4. Live hardware previews (`POST /api/preview` for ambient styles & quirks, plus 400 checks)
-  5. Timezone, Night Mode (quiet hours), 8-peer nicknames/colors, and routing mask persistence
+  3. Config read (`GET /api/config`: asserts `fw == 4.3.0`, `8` peer slots, and 7-event `qmap`)
+  4. Live hardware previews (`POST /api/preview` for ambient styles & 12 quirks + Night Dim, plus 400 checks)
+  5. Timezone, Night Mode (quiet hours), 8-peer nicknames/colors, event quirk mapping, and routing mask persistence
   6. Portal Security: WPA2 password `<8` chars rejected (`400`), Setup PIN lock (`403` without
      or with wrong PIN, `200` with correct `X-Setup-Pin`, then cleanly cleared with `-`)
   7. Clean state restoration back to the device's original pre-test settings
@@ -130,6 +130,8 @@ def build_restore_form(orig: dict) -> dict:
     for idx, peer in enumerate(orig.get("peers", [])):
         form[f"pn{idx}"] = peer["name"]
         form[f"pc{idx}"] = rgb_to_hex(peer["color"])
+    for idx, qid in enumerate(orig.get("qmap", [])):
+        form[f"qm{idx}"] = str(qid)
     return form
 
 
@@ -170,16 +172,19 @@ def main() -> int:
         # 3. Config Snapshot
         st, _, cfg_body = http_req(args.host, "/api/config")
         orig_cfg = json.loads(cfg_body)
-        check(st == 200 and orig_cfg.get("fw") == "4.2.0", f"GET /api/config fw == 4.2.0 (got {orig_cfg.get('fw')})")
+        check(st == 200 and orig_cfg.get("fw") == "4.3.0", f"GET /api/config fw == 4.3.0 (got {orig_cfg.get('fw')})")
         check(len(orig_cfg.get("peers", [])) == 8, f"GET /api/config exposes all 8 peer slots")
+        check(len(orig_cfg.get("qmap", [])) == 7, f"GET /api/config exposes 7-event quirk map")
 
         # 4. Live Hardware Previews (Effects & Quirks + invalid ID guards)
         st, _, _ = http_req(args.host, "/api/preview", "POST", {"fx": "99"}, headers=auth_hdrs)
         check(st == 400, "POST /api/preview rejects invalid fx=99 (400)")
         st, _, _ = http_req(args.host, "/api/preview", "POST", {"quirk": "0"}, headers=auth_hdrs)
         check(st == 400, "POST /api/preview rejects invalid quirk=0 (400)")
+        st, _, _ = http_req(args.host, "/api/preview", "POST", {"quirk": "14"}, headers=auth_hdrs)
+        check(st == 400, "POST /api/preview rejects invalid quirk=14 (400)")
 
-        quirk_ids = [1, 2, 3, 4, 5, 6, 7, 8] if args.demo_quirks else [1, 4]
+        quirk_ids = list(range(1, 14)) if args.demo_quirks else [1, 2, 9, 13]
         for qid in quirk_ids:
             st, _, _ = http_req(args.host, "/api/preview", "POST", {"quirk": str(qid), "color": "#ff8442"},
                                 headers=auth_hdrs)
@@ -212,10 +217,17 @@ def main() -> int:
             "m0": "128",
             "pn7": "FriendEight",
             "pc7": "#123456",
+            "qm0": "3",
+            "qm1": "6",
+            "qm2": "0",
+            "qm3": "7",
+            "qm4": "4",
+            "qm5": "5",
+            "qm6": "12",
             "reboot": "0",
         }
         st, _, _ = http_req(args.host, "/api/config", "POST", test_patch, headers=auth_hdrs)
-        check(st == 200, "POST /api/config saves timezone, quiet hours, 8th peer & styles")
+        check(st == 200, "POST /api/config saves timezone, quiet hours, 8th peer, quirks & styles")
 
         st, _, cfg2_body = http_req(args.host, "/api/config")
         cfg2 = json.loads(cfg2_body)
@@ -224,6 +236,7 @@ def main() -> int:
               "Quiet hours persisted in NVS")
         check(cfg2["fx_loc"] == 6 and cfg2["fx_peer"] == 7 and cfg2["fx_tog"] == 8,
               "New lighting styles (6/7/8) persisted in NVS")
+        check(cfg2["qmap"] == [3, 6, 0, 7, 4, 5, 12], "Per-event quirk map persisted in NVS (including Off=0)")
         check(cfg2["slot_mask"][0] == 128, "8th-peer routing mask (128) persisted")
         check(cfg2["peers"][7]["name"] == "FriendEight" and cfg2["peers"][7]["color"] == [0x12, 0x34, 0x56],
               "8th peer nickname & RGB color persisted")

@@ -53,7 +53,7 @@ details summary{cursor:pointer;font-size:.84rem;color:var(--mut);user-select:non
 <body>
 <header>
   <h1>Pebble Setup</h1>
-  <span class="ver" id="fwBadge">v4.2</span>
+  <span class="ver" id="fwBadge">v4.3</span>
 </header>
 
 <div class="card" id="pinCard" style="display:none">
@@ -93,17 +93,12 @@ details summary{cursor:pointer;font-size:.84rem;color:var(--mut);user-select:non
 
 <div class="card">
   <h2>3. Light &amp; Quirks</h2>
-  <label style="margin-top:0">Tap any quirk to preview it live on your Pebble</label>
-  <div class="chips">
-    <button class="chip" onclick="previewQuirk(1)">Connect Swirl</button>
-    <button class="chip" onclick="previewQuirk(2)">Friend Arrives</button>
-    <button class="chip" onclick="previewQuirk(3)">Double-Roll Ping</button>
-    <button class="chip" onclick="previewQuirk(4)">Triple-Roll Hug</button>
-    <button class="chip" onclick="previewQuirk(5)">Together Sparkle</button>
-    <button class="chip" onclick="previewQuirk(6)">Morning Sunrise</button>
-    <button class="chip" onclick="previewQuirk(7)">Ember Fade</button>
-    <button class="chip" onclick="previewQuirk(8)">Night Dim</button>
-  </div>
+  <p class="hint">Pick an animation for each moment (or Off), and tap <b>Preview</b> to see it live on your Pebble.</p>
+  <div id="quirkRows"></div>
+  <details style="margin:10px 0 8px;border-top:1px solid var(--line);padding-top:8px">
+    <summary style="font-size:.84rem;font-weight:500;color:var(--mut)">Browse &amp; preview all 12 quirks</summary>
+    <div class="chips" id="quirkChips"></div>
+  </details>
 
   <div class="fxrow">
     <div><label>When a friend lights up</label><select id="fxPeer"></select></div>
@@ -189,8 +184,13 @@ details summary{cursor:pointer;font-size:.84rem;color:var(--mut);user-select:non
       <div><label>Night Starts (0–23)</label><input type="number" id="qStart" min="0" max="23"></div>
       <div><label>Night Ends (0–23)</label><input type="number" id="qEnd" min="0" max="23"></div>
     </div>
-    <label>Night Brightness (<span id="qLbl">5</span>%)</label>
-    <input type="range" id="qBri" min="1" max="30" oninput="qLbl.textContent=this.value">
+    <div class="fxrow">
+      <div>
+        <label>Night Brightness (<span id="qLbl">5</span>%)</label>
+        <input type="range" id="qBri" min="1" max="30" oninput="qLbl.textContent=this.value">
+      </div>
+      <button class="sec sm" onclick="previewQuirk(13)">Preview</button>
+    </div>
   </details>
 </div>
 
@@ -227,6 +227,30 @@ const FX_LIST=[
   [7,'Firefly Drift'],
   [8,'Apricot & Lavender']
 ];
+const QUIRK_LIST=[
+  [1,'Connect Swirl','Apricot -> Lavender'],
+  [2,'Matcha & Mint Bloom','Sage Green -> Soft Mint'],
+  [3,'Sakura Blush Orbit','Cherry Blossom Pink & Pearl'],
+  [4,'Seafoam Tide Wave','Aqua Teal & Mint Foam'],
+  [5,'Cotton Candy Melt','Blush Pink <-> Lilac'],
+  [6,'Firefly Meadow','Meadow Green & Dewdrop'],
+  [7,'Rose Heartbeat','Warm Rose Double-Pulse'],
+  [8,'Starlight Shimmer','Periwinkle Sky & Ice'],
+  [9,'Pastel Hug Aurora','Rose -> Lavender -> Mint'],
+  [10,'Soft Ping Comet','Peach-Pink & Apricot'],
+  [11,'Morning Dew Sunrise','Butter -> Peach -> Sky'],
+  [12,'Cozy Ember Fade','Candlelight -> Ember']
+];
+const QUIRK_EVENTS=[
+  'Cloud Connect',
+  'Friend Arrives',
+  'Double-Roll Ping',
+  'Triple-Roll Hug',
+  'Both Together (joined within 12s)',
+  'Morning Greeting',
+  'Turn-Off Fade'
+];
+const DEFAULT_QMAP=[1,2,10,9,8,11,12];
 let cfgPeers=[];
 let visibleSlots=1;
 let savedSlotMask=255;
@@ -235,6 +259,13 @@ let savedLabel='Thinking of you';
 function fillFxSelects(){
   const opts=FX_LIST.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
   ['fxPeer','fxTog','fxLoc'].forEach(id=>document.getElementById(id).innerHTML=opts);
+  const qOpts='<option value="0">Off</option>'+QUIRK_LIST.map(([v,n,p])=>`<option value="${v}">${v}. ${esc(n)} (${esc(p)})</option>`).join('');
+  document.getElementById('quirkRows').innerHTML=QUIRK_EVENTS.map((lbl,i)=>
+    `<div class="fxrow"><div><label>${esc(lbl)}</label><select id="qm${i}">${qOpts}</select></div><button class="sec sm" onclick="previewQuirkSel('qm${i}')">Preview</button></div>`
+  ).join('');
+  document.getElementById('quirkChips').innerHTML=QUIRK_LIST.map(([v,n])=>
+    `<button class="chip" onclick="previewQuirk(${v})">${v}. ${esc(n)}</button>`
+  ).join('');
 }
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3200);}
 function hdrs(extra={}){const p=document.getElementById('authPin').value;if(p)extra['X-Setup-Pin']=p;return extra;}
@@ -324,6 +355,12 @@ async function previewQuirk(q){
   toast(await r.text());
 }
 
+function previewQuirkSel(selId){
+  const q=Number(document.getElementById(selId).value);
+  if(!q){toast('This event quirk is set to Off.');return;}
+  previewQuirk(q);
+}
+
 async function loadCfg(){
   const r=await fetch('/api/config'); const d=await r.json();
   if(d.fw)document.getElementById('fwBadge').textContent='v'+d.fw;
@@ -352,6 +389,11 @@ async function loadCfg(){
   document.getElementById('qEnd').value=d.q_end;
   document.getElementById('qBri').value=d.q_bri; document.getElementById('qLbl').textContent=d.q_bri;
   document.getElementById('restMin').value=d.rest_min;
+  const qm=Array.isArray(d.qmap)&&d.qmap.length===QUIRK_EVENTS.length?d.qmap:DEFAULT_QMAP;
+  for(let i=0;i<QUIRK_EVENTS.length;i++){
+    const el=document.getElementById('qm'+i);
+    if(el)el.value=String(qm[i]??DEFAULT_QMAP[i]);
+  }
 }
 
 async function pollLive(){
@@ -421,6 +463,10 @@ async function saveConfig(reboot){
     const ci=document.getElementById('pc'+i);
     if(ni)p.set('pn'+i,ni.value);
     if(ci)p.set('pc'+i,ci.value);
+  }
+  for(let i=0;i<QUIRK_EVENTS.length;i++){
+    const qi=document.getElementById('qm'+i);
+    if(qi)p.set('qm'+i,qi.value);
   }
   const r=await fetch('/api/config',{method:'POST',headers:hdrs({'Content-Type':'application/x-www-form-urlencoded'}),body:p});
   toast(await r.text());

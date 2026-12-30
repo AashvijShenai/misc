@@ -1,5 +1,6 @@
 #include "storage.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,8 +13,11 @@
 namespace marble_tray {
 
 namespace {
-static constexpr uint32_t CFG_MAGIC = 0x50454234; // "PEB4" (v4.2 Pebbles 8-friend + quirks schema)
-static constexpr char     NVS_NS[]  = "pebble_v4";
+static constexpr uint32_t CFG_MAGIC     = 0x50454234; // "PEB4" (v4.2/v4.3 compatible NVS schema)
+static constexpr char     NVS_NS[]      = "pebble_v4";
+// Keep "cfg" byte-for-byte identical to v4.2.0 so OTA upgrades & rollbacks never wipe pairings/Wi-Fi.
+static constexpr size_t   V42_CFG_BYTES = offsetof(TrayConfig, quirk_for_event);
+static_assert(V42_CFG_BYTES == 1572, "v4.2.0 TrayConfig NVS prefix must stay exactly 1572 bytes");
 } // namespace
 
 bool ConfigStore::begin() {
@@ -39,8 +43,18 @@ bool ConfigStore::load(TrayConfig& out_cfg) {
     uint32_t magic = prefs.getUInt("magic", 0);
     size_t blob_len = prefs.getBytesLength("cfg");
     bool ok = false;
-    if (magic == CFG_MAGIC && blob_len == sizeof(TrayConfig)) {
-        ok = (prefs.getBytes("cfg", &out_cfg, sizeof(TrayConfig)) == sizeof(TrayConfig));
+    if (magic == CFG_MAGIC && blob_len == V42_CFG_BYTES) {
+        ok = (prefs.getBytes("cfg", &out_cfg, V42_CFG_BYTES) == V42_CFG_BYTES);
+    }
+    if (ok && prefs.getBytesLength("qmap") == NUM_QUIRK_EVENTS) {
+        uint8_t qtmp[NUM_QUIRK_EVENTS] = {};
+        if (prefs.getBytes("qmap", qtmp, NUM_QUIRK_EVENTS) == NUM_QUIRK_EVENTS) {
+            for (uint8_t i = 0; i < NUM_QUIRK_EVENTS; ++i) {
+                if (qtmp[i] <= ASSIGNABLE_QUIRK_COUNT) {
+                    out_cfg.quirk_for_event[i] = qtmp[i];
+                }
+            }
+        }
     }
     prefs.end();
 
@@ -74,7 +88,8 @@ bool ConfigStore::save(const TrayConfig& cfg) {
     if (!prefs.begin(NVS_NS, false)) {
         return false;
     }
-    bool ok = (prefs.putBytes("cfg", &cfg, sizeof(TrayConfig)) == sizeof(TrayConfig)) &&
+    bool ok = (prefs.putBytes("cfg", &cfg, V42_CFG_BYTES) == V42_CFG_BYTES) &&
+              (prefs.putBytes("qmap", cfg.quirk_for_event, NUM_QUIRK_EVENTS) == NUM_QUIRK_EVENTS) &&
               (prefs.putUInt("magic", CFG_MAGIC) == sizeof(uint32_t));
     prefs.end();
     return ok;
