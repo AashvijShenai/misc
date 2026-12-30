@@ -26,11 +26,11 @@ public:
 
     uint8_t localHeartbeatPhaseQ8(uint32_t now_ms, uint8_t bpm) const;
 
-    // One-shot quirk triggers (used in daily sync AND live Setup UI preview!)
-    void triggerConnectBloom(uint32_t now_ms);
-    void triggerLocalPingCue(uint32_t now_ms, bool is_hug = false);
-    void triggerSunriseGreeting(uint32_t now_ms);
-    void triggerTogetherSparkle(uint32_t now_ms);
+    // One-shot quirk triggers (respect per-event quirk mapping in TrayConfig)
+    void triggerConnectBloom(uint32_t now_ms, const TrayConfig& cfg);
+    void triggerLocalPingCue(uint32_t now_ms, bool is_hug, const TrayConfig& cfg);
+    void triggerSunriseGreeting(uint32_t now_ms, const TrayConfig& cfg);
+    void triggerTogetherSparkle(uint32_t now_ms, const TrayConfig& cfg);
 
     void renderBootCue(BootGestureResult boot_state, uint32_t now_ms);
     void renderSetupPortalCue(uint32_t now_ms, uint8_t live_slot_mask);
@@ -92,23 +92,27 @@ private:
     uint32_t offline_notice_until_[NUM_SLOTS] = {};
 
     // Organic transition & quirk timers
-    uint32_t connect_bloom_start_ms_ = 0;
-    uint32_t connect_bloom_until_ms_ = 0;
-    uint32_t local_ping_start_ms_    = 0;
-    uint32_t local_ping_until_ms_    = 0;
-    bool     local_ping_is_hug_      = false;
-    uint32_t sunrise_start_ms_       = 0;
-    uint32_t sunrise_until_ms_       = 0;
-    uint32_t together_sparkle_start_ = 0;
-    uint32_t together_sparkle_until_ = 0;
+    uint32_t  connect_bloom_start_ms_  = 0;
+    uint32_t  connect_bloom_until_ms_  = 0;
+    HaloQuirk connect_bloom_quirk_     = HaloQuirk::NONE;
+    uint32_t  local_ping_start_ms_     = 0;
+    uint32_t  local_ping_until_ms_     = 0;
+    HaloQuirk local_ping_quirk_        = HaloQuirk::NONE;
+    uint32_t  sunrise_start_ms_        = 0;
+    uint32_t  sunrise_until_ms_        = 0;
+    HaloQuirk sunrise_quirk_           = HaloQuirk::NONE;
+    uint32_t  together_sparkle_start_  = 0;
+    uint32_t  together_sparkle_until_  = 0;
+    HaloQuirk together_sparkle_quirk_  = HaloQuirk::NONE;
 
-    // Arrival bloom & ember fade-out state
-    bool     prev_any_peer_active_   = false;
-    uint32_t peer_arrived_ms_        = 0;
-    bool     prev_any_lit_           = false;
-    uint32_t ember_fade_start_ms_    = 0;
-    uint32_t ember_fade_until_ms_    = 0;
-    uint8_t  last_lit_rgb_[3]        = {255, 132, 66};
+    // Arrival bloom & turn-off fade-out state
+    bool      prev_any_peer_active_    = false;
+    uint32_t  peer_arrived_ms_         = 0;
+    bool      prev_any_lit_            = false;
+    uint32_t  ember_fade_start_ms_     = 0;
+    uint32_t  ember_fade_until_ms_     = 0;
+    HaloQuirk ember_fade_quirk_        = HaloQuirk::NONE;
+    uint8_t   last_lit_rgb_[3]         = {255, 132, 66};
 };
 
 bool isHourInQuietWindow(bool enabled, uint8_t start_hour, uint8_t end_hour, int current_local_hour);

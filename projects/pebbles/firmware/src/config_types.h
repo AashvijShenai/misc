@@ -6,7 +6,7 @@
 
 namespace marble_tray {
 
-static constexpr const char* FW_VERSION          = "4.2.0";
+static constexpr const char* FW_VERSION          = "4.3.0";
 static constexpr const char* DEFAULT_RELAY_HOST  = "pebble.sparksnstrokes.com";
 
 static constexpr uint8_t  NUM_SLOTS              = 1;   // v4.2 Solo Pebble: 1 weighted Ø 22 mm stone
@@ -33,19 +33,60 @@ enum class HaloEffectMode : uint8_t {
     COUNT            = 9,
 };
 
-// Expressive one-shot LED quirks (auto-triggered in daily sync & previewable live in Setup UI)
+// Expressive one-shot LED quirks (configurable per event & previewable live in Setup UI)
 enum class HaloQuirk : uint8_t {
-    NONE             = 0,
-    CONNECT_BLOOM    = 1, // Apricot-orange circle followed by lavender circle on cloud connect
-    ARRIVAL_BLOOM    = 2, // Ink-in-water outward bloom when a friend arrives
-    PING_RIPPLE      = 3, // Double-roll fast double-comet ripple
-    HUG_AURORA       = 4, // Triple-roll slow apricot-rose-lavender aurora hug
-    TOGETHER_SPARKLE = 5, // Golden convergence spin when both roll on within 12s
-    SUNRISE_GREETING = 6, // Soft morning sunrise swell on first roll after night mode
-    EMBER_FADE       = 7, // Gentle cooling hearth fade-out when light turns off
-    NIGHT_DIM_DEMO   = 8, // Setup preview of quiet-hours dim level
-    COUNT            = 9,
+    NONE                = 0,  // Disabled (Off)
+    CONNECT_SWIRL       = 1,  // Apricot -> Lavender dual wraparound
+    MATCHA_MINT_BLOOM   = 2,  // Sage Green -> Soft Mint outward bloom
+    SAKURA_BLUSH_ORBIT  = 3,  // Cherry Blossom Pink & Pearl twin petals
+    SEAFOAM_TIDE_WAVE   = 4,  // Aqua Teal & Mint Foam opposing waves
+    COTTON_CANDY_MELT   = 5,  // Blush Pink <-> Dreamy Lilac pastel melt
+    FIREFLY_MEADOW      = 6,  // Meadow Green & Warm Dewdrop fireflies
+    ROSE_HEARTBEAT      = 7,  // Warm Rose Pink lub-dub double pulse
+    STARLIGHT_SHIMMER   = 8,  // Periwinkle Sky & Ice Lavender twinkle
+    PASTEL_HUG_AURORA   = 9,  // Rose -> Lavender -> Fresh Mint aurora
+    SOFT_PING_COMET     = 10, // Peach-Pink & Apricot Cream twin comets
+    MORNING_DEW_SUNRISE = 11, // Butter Yellow -> Peach -> Pale Sky swell
+    COZY_EMBER_FADE     = 12, // Warm Candlelight -> Cooling Ember fade
+    NIGHT_DIM_DEMO      = 13, // Setup preview of quiet-hours dim level (not assignable)
+    COUNT               = 14,
 };
+
+static constexpr uint8_t ASSIGNABLE_QUIRK_COUNT = 12;
+
+// 7 Pebble lifecycle events that each map to 0 (Off) or any assignable quirk (1..12)
+enum class QuirkEvent : uint8_t {
+    ON_CLOUD_CONNECT    = 0, // When Pebble connects to the cloud relay
+    ON_FRIEND_ARRIVES   = 1, // When a friend's stone lights up
+    ON_DOUBLE_PING      = 2, // Double-roll Ping (sent & received)
+    ON_TRIPLE_HUG       = 3, // Triple-roll Hug (sent & received)
+    ON_TOGETHER_JOIN    = 4, // When you roll on within 12s of a friend
+    ON_MORNING_GREETING = 5, // First roll after Night Mode ends
+    ON_TURN_OFF_FADE    = 6, // Cooling fade when the light turns off
+    COUNT               = 7,
+};
+
+static constexpr uint8_t NUM_QUIRK_EVENTS = static_cast<uint8_t>(QuirkEvent::COUNT);
+
+inline uint32_t quirkDurationMs(HaloQuirk q) {
+    switch (q) {
+        case HaloQuirk::CONNECT_SWIRL:       return 3400u;
+        case HaloQuirk::MATCHA_MINT_BLOOM:   return 2800u;
+        case HaloQuirk::SAKURA_BLUSH_ORBIT:  return 4200u;
+        case HaloQuirk::SEAFOAM_TIDE_WAVE:   return 4500u;
+        case HaloQuirk::COTTON_CANDY_MELT:   return 4500u;
+        case HaloQuirk::FIREFLY_MEADOW:      return 4500u;
+        case HaloQuirk::ROSE_HEARTBEAT:      return 4000u;
+        case HaloQuirk::STARLIGHT_SHIMMER:   return 4500u;
+        case HaloQuirk::PASTEL_HUG_AURORA:   return 5500u;
+        case HaloQuirk::SOFT_PING_COMET:     return 4000u;
+        case HaloQuirk::MORNING_DEW_SUNRISE: return 4500u;
+        case HaloQuirk::COZY_EMBER_FADE:     return 3500u;
+        case HaloQuirk::NIGHT_DIM_DEMO:      return 4500u;
+        case HaloQuirk::NONE:
+        default:                             return 0u;
+    }
+}
 
 // Strapping-safe ADC1 & RMT GPIO assignment
 #if defined(TRAY_TARGET_ESP32DEV)
@@ -108,6 +149,27 @@ struct TrayConfig {
     bool     cal_valid;
     uint16_t empty_mv[NUM_SLOTS];
     uint16_t occupied_mv[NUM_SLOTS];
+
+    // 7. v4.3 Event -> Quirk Assignment (MUST remain last so v4.2 NVS "cfg" prefix stays 1572 bytes!)
+    uint8_t  quirk_for_event[NUM_QUIRK_EVENTS];
+
+    HaloQuirk quirkForEvent(QuirkEvent ev) const {
+        uint8_t idx = static_cast<uint8_t>(ev);
+        if (idx >= NUM_QUIRK_EVENTS) return HaloQuirk::NONE;
+        uint8_t raw = quirk_for_event[idx];
+        if (raw > ASSIGNABLE_QUIRK_COUNT) return HaloQuirk::NONE;
+        return static_cast<HaloQuirk>(raw);
+    }
+
+    void setDefaultQuirkMap() {
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_CLOUD_CONNECT)]    = static_cast<uint8_t>(HaloQuirk::CONNECT_SWIRL);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_FRIEND_ARRIVES)]   = static_cast<uint8_t>(HaloQuirk::MATCHA_MINT_BLOOM);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_DOUBLE_PING)]      = static_cast<uint8_t>(HaloQuirk::SOFT_PING_COMET);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_TRIPLE_HUG)]       = static_cast<uint8_t>(HaloQuirk::PASTEL_HUG_AURORA);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_TOGETHER_JOIN)]    = static_cast<uint8_t>(HaloQuirk::STARLIGHT_SHIMMER);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_MORNING_GREETING)] = static_cast<uint8_t>(HaloQuirk::MORNING_DEW_SUNRISE);
+        quirk_for_event[static_cast<uint8_t>(QuirkEvent::ON_TURN_OFF_FADE)]    = static_cast<uint8_t>(HaloQuirk::COZY_EMBER_FADE);
+    }
 
     bool hasAnyPairedPeer() const {
         for (uint8_t i = 0; i < MAX_PEERS_CAPACITY; ++i) {
@@ -179,6 +241,7 @@ struct TrayConfig {
             empty_mv[i] = 1650;
             occupied_mv[i] = 1900;
         }
+        setDefaultQuirkMap();
     }
 };
 

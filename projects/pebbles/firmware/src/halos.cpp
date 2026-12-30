@@ -48,6 +48,52 @@ float clamp01(float v) {
     return (v < 0.0f) ? 0.0f : ((v > 1.0f) ? 1.0f : v);
 }
 
+struct RGBf {
+    float r;
+    float g;
+    float b;
+};
+
+float smoothstep01(float x) {
+    x = clamp01(x);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+RGBf lerpRGB(const RGBf& a, const RGBf& b, float t) {
+    t = clamp01(t);
+    return {
+        a.r + (b.r - a.r) * t,
+        a.g + (b.g - a.g) * t,
+        a.b + (b.b - a.b) * t,
+    };
+}
+
+RGBf scaleRGB(const RGBf& c, float s) {
+    return {c.r * s, c.g * s, c.b * s};
+}
+
+RGBf addRGB(const RGBf& a, const RGBf& b) {
+    return {a.r + b.r, a.g + b.g, a.b + b.b};
+}
+
+float wrapDist(float a, float b, float period) {
+    float d = fabsf(a - b);
+    if (d > period * 0.5f) d = period - d;
+    return d;
+}
+
+float quirkEdgeEnvelope(uint32_t elapsed_ms, uint32_t duration_ms, uint32_t fade_in = 220, uint32_t fade_out = 360) {
+    float env = 1.0f;
+    if (fade_in > 0 && elapsed_ms < fade_in) {
+        env *= smoothstep01(static_cast<float>(elapsed_ms) / static_cast<float>(fade_in));
+    }
+    if (fade_out > 0 && elapsed_ms + fade_out > duration_ms) {
+        float rem = (duration_ms > elapsed_ms) ? static_cast<float>(duration_ms - elapsed_ms) : 0.0f;
+        env *= smoothstep01(rem / static_cast<float>(fade_out));
+    }
+    return env;
+}
+
 } // namespace
 
 bool isHourInQuietWindow(bool enabled, uint8_t start_hour, uint8_t end_hour, int current_local_hour) {
@@ -63,10 +109,15 @@ void HaloEngine::begin() {
     memset(raw_linear_, 0, sizeof(raw_linear_));
     memset(pixels_, 0, sizeof(pixels_));
     connect_bloom_until_ms_ = 0;
+    connect_bloom_quirk_    = HaloQuirk::NONE;
     local_ping_until_ms_    = 0;
+    local_ping_quirk_       = HaloQuirk::NONE;
     sunrise_until_ms_       = 0;
+    sunrise_quirk_          = HaloQuirk::NONE;
     together_sparkle_until_ = 0;
+    together_sparkle_quirk_ = HaloQuirk::NONE;
     ember_fade_until_ms_    = 0;
+    ember_fade_quirk_       = HaloQuirk::NONE;
     prev_any_peer_active_   = false;
     prev_any_lit_           = false;
 #if defined(ARDUINO)
@@ -76,25 +127,56 @@ void HaloEngine::begin() {
 #endif
 }
 
-void HaloEngine::triggerConnectBloom(uint32_t now_ms) {
+void HaloEngine::triggerConnectBloom(uint32_t now_ms, const TrayConfig& cfg) {
+    HaloQuirk q = cfg.quirkForEvent(QuirkEvent::ON_CLOUD_CONNECT);
+    uint32_t dur = quirkDurationMs(q);
+    if (q == HaloQuirk::NONE || dur == 0) {
+        connect_bloom_until_ms_ = 0;
+        connect_bloom_quirk_    = HaloQuirk::NONE;
+        return;
+    }
+    connect_bloom_quirk_    = q;
     connect_bloom_start_ms_ = now_ms;
-    connect_bloom_until_ms_ = now_ms + 3200u; // 1.6s Apricot circle + 1.6s Lavender circle
+    connect_bloom_until_ms_ = now_ms + dur;
 }
 
-void HaloEngine::triggerLocalPingCue(uint32_t now_ms, bool is_hug) {
+void HaloEngine::triggerLocalPingCue(uint32_t now_ms, bool is_hug, const TrayConfig& cfg) {
+    HaloQuirk q = cfg.quirkForEvent(is_hug ? QuirkEvent::ON_TRIPLE_HUG : QuirkEvent::ON_DOUBLE_PING);
+    uint32_t dur = quirkDurationMs(q);
+    if (q == HaloQuirk::NONE || dur == 0) {
+        local_ping_until_ms_ = 0;
+        local_ping_quirk_    = HaloQuirk::NONE;
+        return;
+    }
+    local_ping_quirk_    = q;
     local_ping_start_ms_ = now_ms;
-    local_ping_until_ms_ = now_ms + (is_hug ? 4200u : 2400u);
-    local_ping_is_hug_   = is_hug;
+    local_ping_until_ms_ = now_ms + dur;
 }
 
-void HaloEngine::triggerSunriseGreeting(uint32_t now_ms) {
+void HaloEngine::triggerSunriseGreeting(uint32_t now_ms, const TrayConfig& cfg) {
+    HaloQuirk q = cfg.quirkForEvent(QuirkEvent::ON_MORNING_GREETING);
+    uint32_t dur = quirkDurationMs(q);
+    if (q == HaloQuirk::NONE || dur == 0) {
+        sunrise_until_ms_ = 0;
+        sunrise_quirk_    = HaloQuirk::NONE;
+        return;
+    }
+    sunrise_quirk_    = q;
     sunrise_start_ms_ = now_ms;
-    sunrise_until_ms_ = now_ms + 3200u;
+    sunrise_until_ms_ = now_ms + dur;
 }
 
-void HaloEngine::triggerTogetherSparkle(uint32_t now_ms) {
+void HaloEngine::triggerTogetherSparkle(uint32_t now_ms, const TrayConfig& cfg) {
+    HaloQuirk q = cfg.quirkForEvent(QuirkEvent::ON_TOGETHER_JOIN);
+    uint32_t dur = quirkDurationMs(q);
+    if (q == HaloQuirk::NONE || dur == 0) {
+        together_sparkle_until_ = 0;
+        together_sparkle_quirk_ = HaloQuirk::NONE;
+        return;
+    }
+    together_sparkle_quirk_ = q;
     together_sparkle_start_ = now_ms;
-    together_sparkle_until_ = now_ms + 2600u;
+    together_sparkle_until_ = now_ms + dur;
 }
 
 uint8_t HaloEngine::localHeartbeatPhaseQ8(uint32_t now_ms, uint8_t bpm) const {
@@ -232,143 +314,264 @@ void HaloEngine::renderQuirkFrame(
     uint32_t elapsed_ms,
     float scale
 ) {
-    float ar = accent_rgb[0] / 255.0f;
-    float ag = accent_rgb[1] / 255.0f;
-    float ab = accent_rgb[2] / 255.0f;
+    RGBf px[LEDS_PER_RING];
+    for (uint8_t i = 0; i < LEDS_PER_RING; ++i) px[i] = {0.0f, 0.0f, 0.0f};
+
+    const uint32_t dur_ms = quirkDurationMs(quirk);
+    if (quirk == HaloQuirk::NONE || dur_ms == 0u) {
+        for (uint8_t k = 0; k < LEDS_PER_RING; ++k) {
+            raw_linear_[k] = {0, 0, 0};
+        }
+        return;
+    }
+
+    const float t_sec = static_cast<float>(elapsed_ms) / 1000.0f;
+    const float u = clamp01(static_cast<float>(elapsed_ms) / static_cast<float>(dur_ms));
+    const float n_leds = static_cast<float>(LEDS_PER_RING);
+
+    switch (quirk) {
+        case HaloQuirk::CONNECT_SWIRL: { // 1. Apricot-Orange circle -> Lavender circle
+            const RGBf apricot  = {255.0f, 134.0f,  58.0f};
+            const RGBf lavender = {180.0f, 122.0f, 255.0f};
+            if (elapsed_ms < 1650u) {
+                float p = static_cast<float>(elapsed_ms) / 1650.0f;
+                float head = p * n_leds;
+                for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                    float d = head - static_cast<float>(i);
+                    if (d < 0.0f) d += n_leds;
+                    float tail = (d < 3.6f) ? powf(1.0f - d / 3.6f, 1.5f) : 0.0f;
+                    float lit = (static_cast<float>(i) <= head) ? (0.14f + 0.86f * tail) : (0.12f * tail);
+                    px[i] = scaleRGB(apricot, lit);
+                }
+            } else {
+                float p = clamp01(static_cast<float>(elapsed_ms - 1650u) / 1750.0f);
+                float head = p * n_leds;
+                float fade = (p > 0.78f) ? smoothstep01((1.0f - p) / 0.22f) : 1.0f;
+                for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                    float d = head - static_cast<float>(i);
+                    if (d < 0.0f) d += n_leds;
+                    float tail = (d < 4.0f) ? powf(1.0f - d / 4.0f, 1.4f) : 0.0f;
+                    float blend = (static_cast<float>(i) <= head) ? 1.0f : 0.0f;
+                    RGBf c = lerpRGB(scaleRGB(apricot, 0.28f), lavender, clamp01(blend + tail * 0.6f));
+                    float inten = (blend > 0.5f) ? (0.45f + 0.55f * tail) : (0.28f + 0.45f * tail);
+                    px[i] = scaleRGB(c, inten * fade);
+                }
+            }
+            break;
+        }
+
+        case HaloQuirk::MATCHA_MINT_BLOOM: { // 2. Sage Green -> Fresh Mint outward bloom
+            const RGBf matcha = { 74.0f, 215.0f, 112.0f};
+            const RGBf mint   = {118.0f, 255.0f, 196.0f};
+            float radius = smoothstep01(clamp01(u / 0.62f)) * 4.4f;
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 120, 550);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float dist = wrapDist(static_cast<float>(i), 0.0f, n_leds);
+                float wave = smoothstep01((radius - dist + 0.85f) / 1.15f);
+                float crest = expf(-powf(dist - radius, 2.0f) * 1.4f);
+                RGBf c = lerpRGB(matcha, mint, clamp01(crest * 0.85f + u * 0.35f));
+                px[i] = scaleRGB(c, clamp01(wave * 0.80f + crest * 0.35f) * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::SAKURA_BLUSH_ORBIT: { // 3. Cherry Blossom Pink & Pearl twin petals
+            const RGBf sakura = {255.0f,  98.0f, 174.0f};
+            const RGBf pearl  = {255.0f, 198.0f, 224.0f};
+            const RGBf bed    = { 85.0f,  26.0f,  52.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 300, 420);
+            float p1 = fmodf(t_sec * 1.55f, n_leds);
+            float p2 = fmodf(p1 + 4.0f, n_leds);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float d1 = wrapDist(static_cast<float>(i), p1, n_leds);
+                float d2 = wrapDist(static_cast<float>(i), p2, n_leds);
+                float g1 = expf(-d1 * d1 * 0.95f);
+                float g2 = expf(-d2 * d2 * 0.95f);
+                RGBf c = addRGB(bed, addRGB(scaleRGB(sakura, g1 * 0.92f), scaleRGB(pearl, g2 * 0.85f)));
+                px[i] = scaleRGB(c, env);
+            }
+            break;
+        }
+
+        case HaloQuirk::SEAFOAM_TIDE_WAVE: { // 4. Aqua Teal & Soft Mint opposing ocean waves
+            const RGBf aqua = { 28.0f, 224.0f, 220.0f};
+            const RGBf foam = {132.0f, 255.0f, 206.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 320, 450);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float ang = TWO_PI_F * static_cast<float>(i) / n_leds;
+                float w1 = 0.5f + 0.5f * sinf(ang - t_sec * 2.4f);
+                float w2 = 0.5f + 0.5f * sinf(ang * 2.0f + t_sec * 1.9f);
+                float mix_t = clamp01(0.25f + 0.75f * (w1 * 0.6f + w2 * 0.4f));
+                RGBf c = lerpRGB(aqua, foam, w2 * 0.72f);
+                px[i] = scaleRGB(c, (0.24f + 0.76f * powf(mix_t, 1.3f)) * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::COTTON_CANDY_MELT: { // 5. Blush Pink <-> Dreamy Lilac smooth pastel melt
+            const RGBf pink  = {255.0f,  96.0f, 180.0f};
+            const RGBf lilac = {164.0f, 118.0f, 255.0f};
+            const RGBf sky   = {128.0f, 204.0f, 255.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 380, 480);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float ang = TWO_PI_F * static_cast<float>(i) / n_leds;
+                float blend = 0.5f + 0.5f * sinf(ang + t_sec * 1.45f);
+                float breath = 0.72f + 0.28f * sinf(t_sec * 2.0f + ang * 0.5f);
+                RGBf c = lerpRGB(pink, lilac, blend);
+                float hint = 0.5f + 0.5f * sinf(t_sec * 1.1f - ang);
+                c = lerpRGB(c, sky, hint * 0.22f);
+                px[i] = scaleRGB(c, breath * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::FIREFLY_MEADOW: { // 6. Meadow Green + warm golden/mint drifting fireflies
+            const RGBf meadow = { 34.0f, 132.0f,  58.0f};
+            const RGBf glow_y = {235.0f, 255.0f, 118.0f};
+            const RGBf glow_m = {110.0f, 255.0f, 168.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 300, 450);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float fi = static_cast<float>(i);
+                float sp1 = powf(0.5f + 0.5f * sinf(t_sec * 2.6f + fi * 1.7f), 4.0f);
+                float sp2 = powf(0.5f + 0.5f * sinf(t_sec * 1.9f - fi * 2.3f + 1.1f), 4.0f);
+                RGBf c = scaleRGB(meadow, 0.45f + 0.15f * sinf(t_sec * 1.2f + fi));
+                c = addRGB(c, scaleRGB(glow_y, sp1 * 0.85f));
+                c = addRGB(c, scaleRGB(glow_m, sp2 * 0.70f));
+                px[i] = scaleRGB(c, env);
+            }
+            break;
+        }
+
+        case HaloQuirk::ROSE_HEARTBEAT: { // 7. Warm Rose Pink lub-dub double-pulse
+            const RGBf rose  = {255.0f,  74.0f, 138.0f};
+            const RGBf blush = {255.0f, 152.0f, 192.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 180, 380);
+            float cyc = fmodf(t_sec, 1.33f) / 1.33f;
+            float b1 = expf(-powf((cyc - 0.16f) / 0.065f, 2.0f));
+            float b2 = expf(-powf((cyc - 0.34f) / 0.085f, 2.0f)) * 0.82f;
+            float pulse = clamp01(0.16f + 0.84f * fmaxf(b1, b2));
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float ang = TWO_PI_F * static_cast<float>(i) / n_leds;
+                float soft_var = 0.92f + 0.08f * sinf(ang + t_sec * 1.5f);
+                RGBf c = lerpRGB(rose, blush, b2 * 0.55f);
+                px[i] = scaleRGB(c, pulse * soft_var * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::STARLIGHT_SHIMMER: { // 8. Periwinkle Sky & Ice Lavender twinkle
+            const RGBf sky   = { 92.0f, 168.0f, 255.0f};
+            const RGBf lav   = {182.0f, 142.0f, 255.0f};
+            const RGBf pearl = {224.0f, 240.0f, 255.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 320, 460);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float fi = static_cast<float>(i);
+                float base_t = 0.5f + 0.5f * sinf(t_sec * 1.3f + fi * 0.9f);
+                float tw1 = powf(0.5f + 0.5f * sinf(t_sec * 3.7f + fi * 2.1f), 3.0f);
+                float tw2 = powf(0.5f + 0.5f * cosf(t_sec * 2.8f - fi * 1.6f), 4.0f);
+                RGBf c = lerpRGB(sky, lav, base_t);
+                c = lerpRGB(c, pearl, tw2 * 0.65f);
+                px[i] = scaleRGB(c, (0.34f + 0.66f * clamp01(tw1 * 0.7f + tw2 * 0.55f)) * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::PASTEL_HUG_AURORA: { // 9. Rose -> Lavender -> Fresh Mint slow wraparound
+            const RGBf rose = {255.0f, 102.0f, 168.0f};
+            const RGBf lav  = {174.0f, 122.0f, 255.0f};
+            const RGBf mint = { 82.0f, 242.0f, 190.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 450, 600);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float pos = fmodf((static_cast<float>(i) / n_leds) + t_sec * 0.24f, 1.0f);
+                RGBf c;
+                if (pos < 0.333f) {
+                    c = lerpRGB(rose, lav, pos / 0.333f);
+                } else if (pos < 0.666f) {
+                    c = lerpRGB(lav, mint, (pos - 0.333f) / 0.333f);
+                } else {
+                    c = lerpRGB(mint, rose, (pos - 0.666f) / 0.334f);
+                }
+                float swell = 0.72f + 0.28f * sinf(t_sec * 2.2f + static_cast<float>(i) * 0.78f);
+                px[i] = scaleRGB(c, swell * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::SOFT_PING_COMET: { // 10. Peach-Pink & Apricot-Cream twin comets
+            const RGBf peach = {255.0f, 122.0f, 152.0f};
+            const RGBf cream = {255.0f, 190.0f, 146.0f};
+            float env = quirkEdgeEnvelope(elapsed_ms, dur_ms, 180, 420);
+            float head1 = fmodf(t_sec * 5.2f, n_leds);
+            float head2 = fmodf(head1 + 4.0f, n_leds);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float d1 = head1 - static_cast<float>(i);
+                if (d1 < 0.0f) d1 += n_leds;
+                float d2 = head2 - static_cast<float>(i);
+                if (d2 < 0.0f) d2 += n_leds;
+                float t1 = (d1 < 3.2f) ? powf(1.0f - d1 / 3.2f, 1.8f) : 0.0f;
+                float t2 = (d2 < 3.2f) ? powf(1.0f - d2 / 3.2f, 1.8f) : 0.0f;
+                RGBf c = addRGB(scaleRGB(peach, 0.14f + 0.86f * t1), scaleRGB(cream, 0.72f * t2));
+                px[i] = scaleRGB(c, env);
+            }
+            break;
+        }
+
+        case HaloQuirk::MORNING_DEW_SUNRISE: { // 11. Butter Yellow -> Soft Peach -> Pale Sky swell
+            const RGBf butter = {255.0f, 212.0f,  92.0f};
+            const RGBf peach  = {255.0f, 148.0f, 134.0f};
+            const RGBf sky    = {144.0f, 212.0f, 255.0f};
+            float rise = smoothstep01(clamp01(u / 0.72f));
+            float fade = (u > 0.80f) ? smoothstep01((1.0f - u) / 0.20f) : 1.0f;
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float ang = TWO_PI_F * static_cast<float>(i) / n_leds;
+                float h = 0.5f - 0.5f * cosf(ang);
+                RGBf low_c = lerpRGB(butter, peach, clamp01(rise * 0.9f));
+                RGBf hi_c  = lerpRGB(peach, sky, clamp01((rise - 0.35f) / 0.65f));
+                RGBf c = lerpRGB(low_c, hi_c, h);
+                float lit = smoothstep01(clamp01(rise * 1.35f - h * 0.45f));
+                px[i] = scaleRGB(c, (0.12f + 0.88f * lit) * fade);
+            }
+            break;
+        }
+
+        case HaloQuirk::COZY_EMBER_FADE: { // 12. Warm Candlelight -> Cooling Ruby-Amber Fade
+            const RGBf flame = {255.0f, 166.0f,  78.0f};
+            const RGBf ember = {230.0f,  78.0f,  34.0f};
+            float env = (u < 0.08f) ? smoothstep01(u / 0.08f) : powf(1.0f - clamp01((u - 0.08f) / 0.92f), 1.35f);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                float fi = static_cast<float>(i);
+                float flick = 0.78f
+                    + 0.13f * sinf(t_sec * 5.8f + fi * 1.9f)
+                    + 0.09f * cosf(t_sec * 9.1f - fi * 2.7f);
+                RGBf c = lerpRGB(flame, ember, clamp01(u * 1.25f));
+                px[i] = scaleRGB(c, clamp01(flick) * env);
+            }
+            break;
+        }
+
+        case HaloQuirk::NIGHT_DIM_DEMO: { // Preview-only Quiet Hours brightness check
+            const RGBf acc = {
+                static_cast<float>(accent_rgb[0]),
+                static_cast<float>(accent_rgb[1]),
+                static_cast<float>(accent_rgb[2]),
+            };
+            float w = 0.65f + 0.35f * sinf(static_cast<float>(elapsed_ms) * 0.0025f);
+            for (uint8_t i = 0; i < LEDS_PER_RING; ++i) {
+                px[i] = scaleRGB(acc, w);
+            }
+            break;
+        }
+
+        default:
+            break;
+    }
 
     for (uint8_t k = 0; k < LEDS_PER_RING; ++k) {
-        float ang = (static_cast<float>(k) / static_cast<float>(LEDS_PER_RING)) * TWO_PI_F;
-        float r01 = 0.0f, g01 = 0.0f, b01 = 0.0f;
-
-        switch (quirk) {
-            case HaloQuirk::CONNECT_BLOOM: {
-                // Circle 1 (0..1600ms): Warm Apricot-Orange sweep around the ring
-                // Circle 2 (1600..3200ms): Soft Lavender sweep around the ring
-                bool second_lap = (elapsed_ms >= 1600u);
-                float u = second_lap
-                    ? clamp01(static_cast<float>(elapsed_ms - 1600u) / 1600.0f)
-                    : clamp01(static_cast<float>(elapsed_ms) / 1600.0f);
-                float head_pos = u * static_cast<float>(LEDS_PER_RING);
-                float dist = head_pos - static_cast<float>(k);
-                // Smooth comet head + trailing ribbon that fades cleanly at the end of each lap
-                float trail = 0.0f;
-                if (dist >= -0.6f && dist <= 5.5f) {
-                    if (dist < 0.0f) {
-                        trail = 1.0f + dist / 0.6f; // soft leading edge
-                    } else {
-                        trail = clamp01(1.0f - dist / 5.5f);
-                        trail = trail * trail;
-                    }
-                }
-                float fade_tail = (u > 0.78f) ? clamp01((1.0f - u) / 0.22f) : 1.0f;
-                float amp = scale * trail * fade_tail;
-                if (!second_lap) {
-                    // Warm Apricot Orange (#ff8c42)
-                    r01 = 1.00f * amp;
-                    g01 = 0.46f * amp;
-                    b01 = 0.12f * amp;
-                } else {
-                    // Soft Lavender (#b58aff)
-                    r01 = 0.66f * amp;
-                    g01 = 0.40f * amp;
-                    b01 = 1.00f * amp;
-                }
-                break;
-            }
-            case HaloQuirk::ARRIVAL_BLOOM: {
-                // Ink-in-water symmetric bloom from top LED (0 -> 1,7 -> 2,6 -> 3,5 -> 4) over 1.2s
-                float u = clamp01(static_cast<float>(elapsed_ms) / 1200.0f);
-                uint8_t step_dist = (k <= 4) ? k : static_cast<uint8_t>(LEDS_PER_RING - k);
-                float threshold = static_cast<float>(step_dist) / 4.5f;
-                float bloom = clamp01((u - threshold) / 0.35f);
-                float overshoot = 1.0f + 0.25f * sinf(bloom * 3.14159f);
-                float amp = scale * clamp01(bloom * overshoot);
-                r01 = ar * amp;
-                g01 = ag * amp;
-                b01 = ab * amp;
-                break;
-            }
-            case HaloQuirk::PING_RIPPLE: {
-                // Energetic double-comet ripple spinning at 550ms/rev
-                float spin = (static_cast<float>(elapsed_ms % 550u) / 550.0f) * TWO_PI_F;
-                float flash = 0.55f + 0.45f * (0.5f + 0.5f * sinf(static_cast<float>(elapsed_ms) * 0.018f));
-                float wave = 0.5f + 0.5f * cosf(2.0f * (ang - spin));
-                float amp = scale * (0.14f + 0.86f * wave * wave * flash);
-                float whiten = 0.30f * wave * wave;
-                r01 = (ar * (1.0f - whiten) + 1.00f * whiten) * amp;
-                g01 = (ag * (1.0f - whiten) + 0.95f * whiten) * amp;
-                b01 = (ab * (1.0f - whiten) + 0.85f * whiten) * amp;
-                break;
-            }
-            case HaloQuirk::HUG_AURORA: {
-                // Secret Triple-Roll Hug: lush slow apricot -> warm rose -> soft lavender ribbon
-                float spin = (static_cast<float>(elapsed_ms % 3200u) / 3200.0f) * TWO_PI_F;
-                float breathe = 0.45f + 0.55f * (0.5f + 0.5f * sinf(static_cast<float>(elapsed_ms) * 0.0026f));
-                float phase = fmodf((ang - spin + TWO_PI_F * 4.0f) / TWO_PI_F, 1.0f);
-                float cr, cg, cb;
-                if (phase < 0.333f) {
-                    float t = phase / 0.333f; // Apricot -> Rose
-                    cr = 1.00f; cg = 0.48f * (1.0f - t) + 0.28f * t; cb = 0.14f * (1.0f - t) + 0.52f * t;
-                } else if (phase < 0.666f) {
-                    float t = (phase - 0.333f) / 0.333f; // Rose -> Lavender
-                    cr = 1.00f * (1.0f - t) + 0.64f * t; cg = 0.28f * (1.0f - t) + 0.42f * t; cb = 0.52f * (1.0f - t) + 1.00f * t;
-                } else {
-                    float t = (phase - 0.666f) / 0.334f; // Lavender -> Apricot
-                    cr = 0.64f * (1.0f - t) + 1.00f * t; cg = 0.42f * (1.0f - t) + 0.48f * t; cb = 1.00f * (1.0f - t) + 0.14f * t;
-                }
-                r01 = cr * scale * breathe;
-                g01 = cg * scale * breathe;
-                b01 = cb * scale * breathe;
-                break;
-            }
-            case HaloQuirk::TOGETHER_SPARKLE: {
-                // Two golden-apricot sparks race from opposite sides and bloom warmly
-                float u = clamp01(static_cast<float>(elapsed_ms) / 2600.0f);
-                float spin = u * TWO_PI_F * 2.0f;
-                float s1 = powf(0.5f + 0.5f * cosf(ang - spin), 4.0f);
-                float s2 = powf(0.5f + 0.5f * cosf(ang + spin), 4.0f);
-                float bloom = (u > 0.6f) ? ((u - 0.6f) / 0.4f) : 0.0f;
-                float amp = scale * clamp01(0.18f + 0.82f * (s1 + s2 + bloom * 0.7f));
-                r01 = 1.00f * amp;
-                g01 = (0.64f + 0.22f * bloom) * amp;
-                b01 = (0.18f + 0.30f * bloom) * amp;
-                break;
-            }
-            case HaloQuirk::SUNRISE_GREETING: {
-                // Deep hearth amber -> golden apricot -> soft rose morning swell (3.2s)
-                float u = clamp01(static_cast<float>(elapsed_ms) / 3200.0f);
-                float bell = sinf(u * 3.14159f);
-                float r_c = 1.00f;
-                float g_c = 0.22f + 0.46f * u;
-                float b_c = 0.04f + 0.34f * (u * u);
-                float amp = scale * (0.12f + 0.88f * bell);
-                r01 = r_c * amp;
-                g01 = g_c * amp;
-                b01 = b_c * amp;
-                break;
-            }
-            case HaloQuirk::EMBER_FADE: {
-                // Cooling ember fade-out over 2.4s
-                float u = clamp01(static_cast<float>(elapsed_ms) / 2400.0f);
-                float rem = (1.0f - u) * (1.0f - u);
-                float cool = u;
-                float amp = scale * 0.55f * rem;
-                r01 = (ar * (1.0f - 0.5f * cool) + 1.00f * 0.5f * cool) * amp;
-                g01 = ag * (1.0f - 0.65f * cool) * amp;
-                b01 = ab * (1.0f - 0.85f * cool) * amp;
-                break;
-            }
-            case HaloQuirk::NIGHT_DIM_DEMO: {
-                float w = 0.65f + 0.35f * sinf(static_cast<float>(elapsed_ms) * 0.0025f);
-                r01 = ar * scale * w;
-                g01 = ag * scale * w;
-                b01 = ab * scale * w;
-                break;
-            }
-            default:
-                break;
-        }
-        raw_linear_[k] = {gamma22(r01), gamma22(g01), gamma22(b01)};
+        raw_linear_[k] = {
+            gamma22((px[k].r / 255.0f) * scale),
+            gamma22((px[k].g / 255.0f) * scale),
+            gamma22((px[k].b / 255.0f) * scale),
+        };
     }
 }
 
@@ -514,21 +717,23 @@ void HaloEngine::renderMultiPeerPresence(
     HaloEffectMode together_mode = sanitizeEffect(cfg.together_effect);
     uint8_t local_phase_q8       = localHeartbeatPhaseQ8(now_ms, cfg.heartbeat_bpm);
 
-    // Priority 0: Apricot-Orange -> Lavender Connection Swirl on cloud connect
-    if (connect_bloom_until_ms_ != 0 && static_cast<int32_t>(connect_bloom_until_ms_ - now_ms) > 0) {
+    // Priority 0: Cloud Connect quirk
+    if (connect_bloom_until_ms_ != 0 && connect_bloom_quirk_ != HaloQuirk::NONE &&
+        static_cast<int32_t>(connect_bloom_until_ms_ - now_ms) > 0) {
         uint32_t el = (static_cast<int32_t>(now_ms - connect_bloom_start_ms_) > 0)
             ? (now_ms - connect_bloom_start_ms_) : 0u;
-        renderQuirkFrame(HaloQuirk::CONNECT_BLOOM, cfg.slot_rgb[0], el, master_scale);
+        renderQuirkFrame(connect_bloom_quirk_, cfg.slot_rgb[0], el, master_scale);
         applyCurrentCapAndGamma();
         flushToStrip();
         return;
     }
 
-    // Priority 1: Morning Sunrise Greeting on first roll after night mode
-    if (sunrise_until_ms_ != 0 && static_cast<int32_t>(sunrise_until_ms_ - now_ms) > 0) {
+    // Priority 1: Morning Greeting quirk on first roll after night mode
+    if (sunrise_until_ms_ != 0 && sunrise_quirk_ != HaloQuirk::NONE &&
+        static_cast<int32_t>(sunrise_until_ms_ - now_ms) > 0) {
         uint32_t el = (static_cast<int32_t>(now_ms - sunrise_start_ms_) > 0)
             ? (now_ms - sunrise_start_ms_) : 0u;
-        renderQuirkFrame(HaloQuirk::SUNRISE_GREETING, cfg.slot_rgb[0], el, master_scale);
+        renderQuirkFrame(sunrise_quirk_, cfg.slot_rgb[0], el, master_scale);
         applyCurrentCapAndGamma();
         flushToStrip();
         return;
@@ -548,32 +753,41 @@ void HaloEngine::renderMultiPeerPresence(
             continue;
         }
 
-        // Priority 2: Incoming Double-Roll Ping Ripple or Triple-Roll Hug Aurora
+        // Priority 2: Incoming Double-Roll Ping or Triple-Roll Hug quirk
         int ping_peer = -1;
+        HaloQuirk ping_q = HaloQuirk::NONE;
         for (uint8_t p = 0; p < MAX_PEERS_CAPACITY; ++p) {
             if (cfg.peers[p].enabled && peers_view.ping_active[p]) {
-                ping_peer = static_cast<int>(p);
-                break;
+                HaloQuirk cand = cfg.quirkForEvent(
+                    peers_view.ping_is_hug[p] ? QuirkEvent::ON_TRIPLE_HUG : QuirkEvent::ON_DOUBLE_PING
+                );
+                uint32_t dur = quirkDurationMs(cand);
+                if (cand != HaloQuirk::NONE && dur > 0u && peers_view.ping_elapsed_ms[p] < dur) {
+                    ping_peer = static_cast<int>(p);
+                    ping_q = cand;
+                    break;
+                }
             }
         }
         if (ping_peer >= 0) {
             uint8_t p = static_cast<uint8_t>(ping_peer);
-            HaloQuirk q = peers_view.ping_is_hug[p] ? HaloQuirk::HUG_AURORA : HaloQuirk::PING_RIPPLE;
-            renderQuirkFrame(q, cfg.peers[p].color_rgb, peers_view.ping_elapsed_ms[p], master_scale);
+            renderQuirkFrame(ping_q, cfg.peers[p].color_rgb, peers_view.ping_elapsed_ms[p], master_scale);
             prev_any_lit_ = true;
+            ember_fade_until_ms_ = 0;
             memcpy(last_lit_rgb_, cfg.peers[p].color_rgb, 3);
             continue;
         }
 
-        // Priority 3: Local confirmation swirl when user triggers Double-Roll Ping or Triple-Roll Hug
-        if (local_ping_until_ms_ != 0 && static_cast<int32_t>(local_ping_until_ms_ - now_ms) > 0) {
+        // Priority 3: Local confirmation quirk when user triggers Double-Roll Ping or Triple-Roll Hug
+        if (local_ping_until_ms_ != 0 && local_ping_quirk_ != HaloQuirk::NONE &&
+            static_cast<int32_t>(local_ping_until_ms_ - now_ms) > 0) {
             uint32_t el = (static_cast<int32_t>(now_ms - local_ping_start_ms_) > 0)
                 ? (now_ms - local_ping_start_ms_) : 0u;
             int p_single = singleTargetedPeer(cfg, s);
             const uint8_t* col = (p_single >= 0) ? cfg.peers[p_single].color_rgb : cfg.slot_rgb[s];
-            HaloQuirk q = local_ping_is_hug_ ? HaloQuirk::HUG_AURORA : HaloQuirk::PING_RIPPLE;
-            renderQuirkFrame(q, col, el, master_scale * 0.75f);
+            renderQuirkFrame(local_ping_quirk_, col, el, master_scale * 0.75f);
             prev_any_lit_ = true;
+            ember_fade_until_ms_ = 0;
             memcpy(last_lit_rgb_, col, 3);
             continue;
         }
@@ -591,34 +805,40 @@ void HaloEngine::renderMultiPeerPresence(
         if (any_peer_now && !prev_any_peer_active_) {
             peer_arrived_ms_ = now_ms;
         }
-        // "I'm Here Too!" Sparkle if user rolls on within 12s of a friend arriving!
+        // "Both Together" join quirk if user rolls on within 12s of a friend arriving!
         if (local_just_entered && any_peer_now &&
             static_cast<int32_t>(now_ms - peer_arrived_ms_) >= 0 &&
             static_cast<int32_t>(now_ms - peer_arrived_ms_) <= 12000) {
-            triggerTogetherSparkle(now_ms);
+            triggerTogetherSparkle(now_ms, cfg);
         }
         prev_any_peer_active_ = any_peer_now;
 
-        // Priority 4: "I'm Here Too!" Golden Convergence Spin
-        if (together_sparkle_until_ != 0 && static_cast<int32_t>(together_sparkle_until_ - now_ms) > 0) {
+        // Priority 4: "Both Together" join quirk
+        if (together_sparkle_until_ != 0 && together_sparkle_quirk_ != HaloQuirk::NONE &&
+            static_cast<int32_t>(together_sparkle_until_ - now_ms) > 0) {
             uint32_t el = (static_cast<int32_t>(now_ms - together_sparkle_start_) > 0)
                 ? (now_ms - together_sparkle_start_) : 0u;
-            renderQuirkFrame(HaloQuirk::TOGETHER_SPARKLE, cfg.together_rgb, el, master_scale);
+            renderQuirkFrame(together_sparkle_quirk_, cfg.together_rgb, el, master_scale);
             prev_any_lit_ = true;
+            ember_fade_until_ms_ = 0;
             continue;
         }
 
         if (active_count > 0) {
-            // Smooth 1.2s arrival ink-in-water bloom when friend first lights up
+            // Friend Arrives quirk when a friend first lights up
+            HaloQuirk arr_q = cfg.quirkForEvent(QuirkEvent::ON_FRIEND_ARRIVES);
+            uint32_t arr_dur = quirkDurationMs(arr_q);
             int32_t since_arrive = static_cast<int32_t>(now_ms - peer_arrived_ms_);
-            if (!loc && active_count == 1 && since_arrive >= 0 && since_arrive < 1200) {
+            if (arr_q != HaloQuirk::NONE && arr_dur > 0u && !loc && active_count == 1 &&
+                since_arrive >= 0 && static_cast<uint32_t>(since_arrive) < arr_dur) {
                 renderQuirkFrame(
-                    HaloQuirk::ARRIVAL_BLOOM,
+                    arr_q,
                     cfg.peers[active_peers[0]].color_rgb,
                     static_cast<uint32_t>(since_arrive),
                     master_scale
                 );
                 prev_any_lit_ = true;
+                ember_fade_until_ms_ = 0;
                 memcpy(last_lit_rgb_, cfg.peers[active_peers[0]].color_rgb, 3);
                 continue;
             }
@@ -645,6 +865,7 @@ void HaloEngine::renderMultiPeerPresence(
                 raw_linear_[s * LEDS_PER_RING + k] = {gamma22(r01), gamma22(g01), gamma22(b01)};
             }
             prev_any_lit_ = true;
+            ember_fade_until_ms_ = 0;
             memcpy(last_lit_rgb_, cfg.peers[active_peers[0]].color_rgb, 3);
         } else if (loc) {
             int p_single = singleTargetedPeer(cfg, s);
@@ -655,18 +876,28 @@ void HaloEngine::renderMultiPeerPresence(
                 raw_linear_[s * LEDS_PER_RING + k] = {gamma22(r01), gamma22(g01), gamma22(b01)};
             }
             prev_any_lit_ = true;
+            ember_fade_until_ms_ = 0;
             memcpy(last_lit_rgb_, col, 3);
         } else {
-            // Smooth 2.4s cooling hearth ember fade when light turns off!
+            // Turn-Off Fade quirk when light turns off!
             if (prev_any_lit_) {
                 prev_any_lit_ = false;
-                ember_fade_start_ms_ = now_ms;
-                ember_fade_until_ms_ = now_ms + 2400u;
+                HaloQuirk fade_q = cfg.quirkForEvent(QuirkEvent::ON_TURN_OFF_FADE);
+                uint32_t fade_dur = quirkDurationMs(fade_q);
+                if (fade_q != HaloQuirk::NONE && fade_dur > 0u) {
+                    ember_fade_quirk_    = fade_q;
+                    ember_fade_start_ms_ = now_ms;
+                    ember_fade_until_ms_ = now_ms + fade_dur;
+                } else {
+                    ember_fade_quirk_    = HaloQuirk::NONE;
+                    ember_fade_until_ms_ = 0;
+                }
             }
-            if (ember_fade_until_ms_ != 0 && static_cast<int32_t>(ember_fade_until_ms_ - now_ms) > 0) {
+            if (ember_fade_until_ms_ != 0 && ember_fade_quirk_ != HaloQuirk::NONE &&
+                static_cast<int32_t>(ember_fade_until_ms_ - now_ms) > 0) {
                 uint32_t el = (static_cast<int32_t>(now_ms - ember_fade_start_ms_) > 0)
                     ? (now_ms - ember_fade_start_ms_) : 0u;
-                renderQuirkFrame(HaloQuirk::EMBER_FADE, last_lit_rgb_, el, master_scale);
+                renderQuirkFrame(ember_fade_quirk_, last_lit_rgb_, el, master_scale);
             } else {
                 for (uint8_t k = 0; k < LEDS_PER_RING; ++k) {
                     raw_linear_[s * LEDS_PER_RING + k] = {0, 0, 0};

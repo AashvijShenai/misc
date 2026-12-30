@@ -127,10 +127,10 @@ void loop() {
         RollGestureEvent ge = g_ping_gesture.step(cur_mask, now_ms);
         if (ge == RollGestureEvent::DOUBLE_PING) {
             Serial.printf("[Pebble] Double-roll Ping triggered (seq=%u)\n", g_ping_gesture.gestureSeq());
-            g_halos.triggerLocalPingCue(now_ms, false);
+            g_halos.triggerLocalPingCue(now_ms, false, g_cfg);
         } else if (ge == RollGestureEvent::TRIPLE_HUG) {
-            Serial.printf("[Pebble] Triple-roll Hug Aurora triggered (seq=%u)\n", g_ping_gesture.gestureSeq());
-            g_halos.triggerLocalPingCue(now_ms, true);
+            Serial.printf("[Pebble] Triple-roll Hug triggered (seq=%u)\n", g_ping_gesture.gestureSeq());
+            g_halos.triggerLocalPingCue(now_ms, true, g_cfg);
         }
     }
 
@@ -149,7 +149,7 @@ void loop() {
     g_was_in_quiet = quiet;
     if (g_sunrise_armed && ((g_prev_sync_mask & 0x01u) == 0) && ((cur_mask & 0x01u) != 0)) {
         g_sunrise_armed = false;
-        g_halos.triggerSunriseGreeting(now_ms);
+        g_halos.triggerSunriseGreeting(now_ms, g_cfg);
     }
     g_prev_sync_mask = cur_mask;
 
@@ -157,10 +157,10 @@ void loop() {
     bool    tx_hug = g_cfg.ping_gesture_enabled && g_ping_gesture.lastWasHug();
     g_sync.loop(now_ms, cur_mask, quiet, local_phase, tx_seq, tx_hug);
 
-    // Play Apricot-Orange -> Lavender connection swirl the moment cloud sync comes online!
+    // Play configured Cloud Connect quirk the moment cloud sync comes online!
     if (g_sync.consumeConnectBloomEvent()) {
-        Serial.println("[Pebble] Cloud connected -> Playing Apricot + Lavender welcome swirl");
-        g_halos.triggerConnectBloom(now_ms);
+        Serial.println("[Pebble] Cloud connected -> Playing welcome quirk");
+        g_halos.triggerConnectBloom(now_ms, g_cfg);
     }
 
     // Anti-brick OTA rollback guard & periodic/push-triggered HTTPS OTA check

@@ -244,7 +244,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         touchActivity(millis());
 
         String json;
-        json.reserve(1800);
+        json.reserve(2048);
         json += "{";
         json += "\"fw\":\"" + String(FW_VERSION) + "\",";
         json += "\"pin_required\":" + String(strlen(cfg_->setup_pin) > 0 ? "true" : "false") + ",";
@@ -304,7 +304,13 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         json += "\"q_start\":" + String(cfg_->quiet_start_hour) + ",";
         json += "\"q_end\":" + String(cfg_->quiet_end_hour) + ",";
         json += "\"q_bri\":" + String(cfg_->quiet_brightness_pct) + ",";
-        json += "\"rest_min\":" + String(cfg_->auto_rest_minutes);
+        json += "\"rest_min\":" + String(cfg_->auto_rest_minutes) + ",";
+        json += "\"qmap\":[";
+        for (uint8_t i = 0; i < NUM_QUIRK_EVENTS; ++i) {
+            if (i) json += ",";
+            json += String(cfg_->quirk_for_event[i]);
+        }
+        json += "]";
         json += "}";
         g_http.sendHeader("Cache-Control", "no-store");
         g_http.send(200, "application/json", json);
@@ -379,6 +385,15 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         if (g_http.hasArg("ping_en")) {
             cfg_->ping_gesture_enabled = (g_http.arg("ping_en") != "0");
         }
+        for (uint8_t i = 0; i < NUM_QUIRK_EVENTS; ++i) {
+            char key_q[8];
+            snprintf(key_q, sizeof(key_q), "qm%u", static_cast<unsigned>(i));
+            if (g_http.hasArg(key_q)) {
+                cfg_->quirk_for_event[i] = static_cast<uint8_t>(
+                    constrain(g_http.arg(key_q).toInt(), 0, static_cast<int>(ASSIGNABLE_QUIRK_COUNT))
+                );
+            }
+        }
 
         if (g_http.arg("tz").length() > 0) {
             snprintf(cfg_->posix_tz, sizeof(cfg_->posix_tz), "%s", g_http.arg("tz").c_str());
@@ -439,11 +454,8 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             }
             preview_is_quirk_ = true;
             preview_id_ = static_cast<uint8_t>(q);
-            uint32_t dur = 4500u;
-            if (q == static_cast<int>(HaloQuirk::CONNECT_BLOOM)) dur = 3400u;
-            else if (q == static_cast<int>(HaloQuirk::HUG_AURORA)) dur = 6000u;
-            else if (q == static_cast<int>(HaloQuirk::ARRIVAL_BLOOM)) dur = 2400u;
-            else if (q == static_cast<int>(HaloQuirk::EMBER_FADE)) dur = 2600u;
+            uint32_t dur = quirkDurationMs(static_cast<HaloQuirk>(q));
+            if (dur == 0u) dur = 4500u;
             preview_start_ms_ = t;
             preview_until_ms_ = t + dur;
             preview_active_ = true;
