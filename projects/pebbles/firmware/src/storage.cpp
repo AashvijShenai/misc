@@ -122,4 +122,28 @@ uint32_t ConfigStore::nextBootEpoch(uint32_t current_unix_ts) {
 #endif
 }
 
+void ConfigStore::setSkipBootGestureOnce() {
+#if defined(ARDUINO)
+    Preferences prefs;
+    if (!prefs.begin(NVS_NS, false)) return;
+    prefs.putBool("skip_bg", true);
+    prefs.end();
+#endif
+}
+
+bool ConfigStore::consumeSkipBootGestureOnce() {
+#if defined(ARDUINO)
+    Preferences prefs;
+    if (!prefs.begin(NVS_NS, false)) return false;
+    bool skip = prefs.getBool("skip_bg", false);
+    if (skip) {
+        prefs.putBool("skip_bg", false);
+    }
+    prefs.end();
+    return skip;
+#else
+    return false;
+#endif
+}
+
 } // namespace marble_tray

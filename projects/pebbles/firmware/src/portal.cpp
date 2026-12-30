@@ -244,7 +244,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         touchActivity(millis());
 
         String json;
-        json.reserve(2048);
+        json.reserve(2400);
         json += "{";
         json += "\"fw\":\"" + String(FW_VERSION) + "\",";
         json += "\"pin_required\":" + String(strlen(cfg_->setup_pin) > 0 ? "true" : "false") + ",";
@@ -254,12 +254,14 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             if (p) json += ",";
             const PeerProfile& pf = cfg_->peers[p];
             char room_fp[10] = "none";
+            char full_room[33] = "";
             if (pf.enabled) {
                 uint8_t dummy_k[32];
-                char full_room[33];
                 if (derivePairSubkeys(pf.master_key, dummy_k, full_room)) {
                     memcpy(room_fp, full_room, 8);
                     room_fp[8] = '\0';
+                } else {
+                    full_room[0] = '\0';
                 }
                 memset(dummy_k, 0, sizeof(dummy_k));
             }
@@ -267,6 +269,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             json += "\"enabled\":" + String(pf.enabled ? "true" : "false") + ",";
             json += "\"role\":\"" + String(pf.role) + "\",";
             json += "\"room_fp\":\"" + String(room_fp) + "\",";
+            json += "\"room_hex\":\"" + String(full_room) + "\",";
             json += "\"name\":\"" + jsonEscape(pf.nickname) + "\",";
             json += "\"host\":\"" + jsonEscape(pf.worker_host) + "\",";
             json += "\"color\":[" + String(pf.color_rgb[0]) + "," +
@@ -427,6 +430,7 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
 
         store_->save(*cfg_);
         if (g_http.arg("reboot") == "1") {
+            store_->setSkipBootGestureOnce();
             reboot_at_ms_ = millis() + 800;
             g_http.send(200, "text/plain", "Saved! Restarting your Pebble now...");
         } else {
@@ -557,6 +561,13 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             return;
         }
 
+        char full_room[33] = "";
+        uint8_t dummy_k[32];
+        if (!derivePairSubkeys(master_k, dummy_k, full_room)) {
+            full_room[0] = '\0';
+        }
+        memset(dummy_k, 0, sizeof(dummy_k));
+
         pf.enabled = true;
         pf.role = 'A';
         snprintf(pf.worker_host, sizeof(pf.worker_host), "%s", host.c_str());
@@ -571,7 +582,8 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         memset(master_k, 0, sizeof(master_k));
         memset(gate_k, 0, sizeof(gate_k));
 
-        String resp = "{\"partner_token\":\"" + String(partner_tok.c_str()) + "\"}";
+        String resp = "{\"partner_token\":\"" + String(partner_tok.c_str()) +
+                      "\",\"room_hex\":\"" + String(full_room) + "\"}";
         g_http.sendHeader("Cache-Control", "no-store");
         g_http.send(200, "application/json", resp);
     });
@@ -593,6 +605,13 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
             return;
         }
 
+        char full_room[33] = "";
+        uint8_t dummy_k[32];
+        if (!derivePairSubkeys(dec.master_key, dummy_k, full_room)) {
+            full_room[0] = '\0';
+        }
+        memset(dummy_k, 0, sizeof(dummy_k));
+
         PeerProfile& pf = cfg_->peers[peer_idx];
         pf.enabled = true;
         pf.role = dec.target_role;
@@ -606,7 +625,9 @@ void SetupPortal::begin(TrayConfig& cfg, ConfigStore& store, HallSensorArray& se
         store_->save(*cfg_);
         memset(&dec, 0, sizeof(dec));
 
-        String resp = "{\"role\":\"" + String(pf.role) + "\"}";
+        String resp = "{\"role\":\"" + String(pf.role) +
+                      "\",\"room_hex\":\"" + String(full_room) + "\"}";
+        g_http.sendHeader("Cache-Control", "no-store");
         g_http.send(200, "application/json", resp);
     });
 

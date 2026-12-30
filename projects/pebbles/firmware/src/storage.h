@@ -18,11 +18,16 @@ public:
     // Strictly monotonic boot epoch stored in NVS (prevents AES-GCM nonce reuse & replay across reboots)
     uint32_t nextBootEpoch(uint32_t current_unix_ts);
 
-    // Deterministic device-specific Setup SSID ("MarbleTray-XXXX")
+    // One-shot flag set on Setup Portal "Save & Connect" so leaving the stone on the ring
+    // right after "2. Set Active" boots straight into sync instead of re-triggering Setup Mode.
+    void setSkipBootGestureOnce();
+    bool consumeSkipBootGestureOnce();
+
+    // Deterministic device-specific Setup SSID ("Pebble-XXXX")
     std::string setupApSsid() const;
 
 private:
-    char ap_ssid_[24] = "MarbleTray-Setup";
+    char ap_ssid_[24] = "Pebble-Setup";
 };
 
 } // namespace marble_tray

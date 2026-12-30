@@ -319,7 +319,23 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         prof.worker_host, room_hex, prof.role, FW_VERSION
     );
 
-    // 1. Fetch OTA manifest JSON
+    // 1. Pause active WebSocket TLS buffers BEFORE opening manifest HTTPS so 320 KB RAM ESP32-C3
+    // never holds two simultaneous mbedTLS sessions (manifest only runs at t=45s, every 6h, or on 0x13).
+    if (before_download_cb) {
+        before_download_cb(cb_ctx);
+        delay(50);
+    }
+
+    Serial.printf("[OTA] Checking manifest (%s, heap=%u)\n",
+                  prof.worker_host, static_cast<unsigned>(ESP.getFreeHeap()));
+
+    // Refresh timestamp & HMAC after closing WSS
+    now_utc = static_cast<uint32_t>(time(nullptr));
+    if (!computeEdgeGateSignature(prof.gate_key, room_hex, prof.role, now_utc, sig_hex)) {
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
+        return OtaCheckOutcome::TRANSIENT_ERR;
+    }
+
     String body;
     int http_code = -1;
     {
@@ -330,7 +346,7 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         HTTPClient http;
         http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
         if (!http.begin(client, manifest_url)) {
-            next_check_ms_ = now_ms + ERROR_RETRY_MS;
+            next_check_ms_ = millis() + ERROR_RETRY_MS;
             return OtaCheckOutcome::TRANSIENT_ERR;
         }
         http.addHeader("X-Tray-Timestamp", String(now_utc));
@@ -344,42 +360,42 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         http.end();
     }
 
+    Serial.printf("[OTA] Manifest HTTP %d (heap=%u)\n",
+                  http_code, static_cast<unsigned>(ESP.getFreeHeap()));
+
     // 204 (No update) or 404 (OTA endpoint not yet built on server) -> cleanly wait 6 hours
     if (http_code == 204 || http_code == 404) {
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::UP_TO_DATE;
     }
     if (http_code != 200) {
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 
     OtaManifest manifest;
     if (!parseOtaManifestJson(body.c_str(), manifest)) {
         Serial.println("[OTA] Rejected malformed manifest JSON");
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::INVALID_PAYLOAD;
     }
 
     if (!shouldApplyOtaManifest(FW_VERSION, manifest)) {
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::UP_TO_DATE;
     }
 
     char dl_url[256];
     if (!resolveAndValidateOtaUrl(prof.worker_host, manifest.url, dl_url, sizeof(dl_url))) {
         Serial.println("[OTA] Rejected unsafe/cross-host OTA URL");
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::INVALID_PAYLOAD;
     }
 
-    Serial.printf("[OTA] Update available: %s -> %s (%u bytes). Closing WSS to free TLS heap...\n",
+    Serial.printf("[OTA] Update available: %s -> %s (%u bytes). Downloading...\n",
                   FW_VERSION, manifest.version, static_cast<unsigned>(manifest.size));
 
-    // 2. Release active WebSocket TLS buffers before streaming ~1.1 MB app binary on 320 KB RAM ESP32-C3!
-    if (before_download_cb) {
-        before_download_cb(cb_ctx);
-    }
+    // 2. Stream ~1.1 MB app binary (WSS sockets are already paused above)
     halos.renderOtaProgress(5, in_quiet_hours);
 
     // Refresh timestamp & HMAC for download request
@@ -393,7 +409,7 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
     HTTPClient dl_http;
     dl_http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     if (!dl_http.begin(dl_client, dl_url)) {
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
     dl_http.addHeader("X-Tray-Timestamp", String(now_utc));
@@ -404,7 +420,7 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
     if (dl_code != 200) {
         Serial.printf("[OTA] Download failed: HTTP %d\n", dl_code);
         dl_http.end();
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 
@@ -412,14 +428,14 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
     if (content_len > 0 && static_cast<uint32_t>(content_len) != manifest.size) {
         Serial.printf("[OTA] Content-Length mismatch (%d != %u)\n", content_len, static_cast<unsigned>(manifest.size));
         dl_http.end();
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::INVALID_PAYLOAD;
     }
 
     if (!Update.begin(manifest.size, U_FLASH)) {
         Serial.println("[OTA] Update.begin() failed (insufficient OTA partition space)");
         dl_http.end();
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 
@@ -431,7 +447,7 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         mbedtls_md_free(&md_ctx);
         Update.abort();
         dl_http.end();
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 
@@ -444,7 +460,15 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
     while (written < manifest.size) {
         size_t avail = stream->available();
         if (avail == 0) {
-            if (!dl_http.connected() || (millis() - last_rx_ms) > 12000) {
+            if (!dl_http.connected()) {
+                delay(5);
+                if (stream->available() == 0) {
+                    ok = false;
+                    break;
+                }
+                continue;
+            }
+            if ((millis() - last_rx_ms) > 12000) {
                 ok = false;
                 break;
             }
@@ -485,7 +509,7 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         Serial.printf("[OTA] Stream aborted at %u/%u bytes\n",
                       static_cast<unsigned>(written), static_cast<unsigned>(manifest.size));
         Update.abort();
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 
@@ -499,14 +523,14 @@ OtaCheckOutcome OtaUpdater::checkAndApply(
         Serial.printf("[OTA] SHA-256 MISMATCH! expected=%s got=%s -> Aborting!\n",
                       manifest.sha256, calc_hex);
         Update.abort();
-        next_check_ms_ = now_ms + POLL_INTERVAL_MS;
+        next_check_ms_ = millis() + POLL_INTERVAL_MS;
         return OtaCheckOutcome::INVALID_PAYLOAD;
     }
 
     if (!Update.end(true)) {
         Serial.println("[OTA] Update.end(true) failed");
         Update.abort();
-        next_check_ms_ = now_ms + ERROR_RETRY_MS;
+        next_check_ms_ = millis() + ERROR_RETRY_MS;
         return OtaCheckOutcome::TRANSIENT_ERR;
     }
 

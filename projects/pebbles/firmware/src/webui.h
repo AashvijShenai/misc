@@ -146,7 +146,7 @@ details summary{cursor:pointer;font-size:.84rem;color:var(--mut);user-select:non
   <h2>4. Stone Sensor <span class="pill" id="calBadge">Not Set</span></h2>
   <p class="hint">
     1. Place the stone <b>away from the glowing ring</b> and tap <b>Set Resting</b>.<br>
-    2. Move the stone <b>onto the glowing ring</b> and tap <b>Set Active</b>.
+    2. Move the stone <b>onto the glowing ring</b> and tap <b>Set Active</b> (you can move it back to resting anytime after).
   </p>
   <div id="meters"></div>
   <div class="row">
@@ -310,12 +310,13 @@ function renderPeers(){
         <input type="color" id="pc${idx}" value="${toHex(p.color)}">
         <input type="text" id="pn${idx}" maxlength="19" value="${esc(p.name)}" placeholder="Friend's name" oninput="rebuildSendTo()">
       </div>
+      ${p.enabled&&p.room_hex?`<div style="margin-top:6px"><label style="margin-top:2px">Room ID (non-secret, for relay allowlist)</label><input type="text" class="mono" readonly value="${esc(p.room_hex)}" onclick="this.select()"></div>`:''}
       <div class="row" style="margin-top:6px">
         <button class="sec" onclick="generatePair(${idx})">Create Invite Code</button>
         <button class="sec" onclick="toggleImport(${idx})">Enter Invite Code</button>
       </div>
       <div id="genBox${idx}" style="display:none;margin-top:6px">
-        <label>Share this code with your friend:</label>
+        <label>Share this invite code with your friend:</label>
         <textarea id="genTok${idx}" class="mono" rows="2" readonly onclick="this.select()"></textarea>
       </div>
       <div id="impBox${idx}" style="display:none;margin-top:6px">
@@ -361,7 +362,7 @@ function previewQuirkSel(selId){
   previewQuirk(q);
 }
 
-async function loadCfg(){
+async function loadCfg(preserveForm=false,refreshPeers=true){
   const r=await fetch('/api/config'); const d=await r.json();
   if(d.fw)document.getElementById('fwBadge').textContent='v'+d.fw;
   document.getElementById('pinCard').style.display=d.pin_required?'block':'none';
@@ -370,7 +371,8 @@ async function loadCfg(){
   cfgPeers=d.peers||[];
   savedSlotMask=(d.slot_mask&&d.slot_mask[0])?d.slot_mask[0]:255;
   savedLabel=(d.slot_label&&d.slot_label[0])?d.slot_label[0]:'Thinking of you';
-  renderPeers();
+  if(refreshPeers)renderPeers();
+  if(preserveForm)return;
   document.getElementById('ssid1').value=d.ssid1||'';
   document.getElementById('ssid2').value=d.ssid2||'';
   document.getElementById('c0').value=toHex(d.slot_rgb[0]);
@@ -408,7 +410,7 @@ async function pollLive(){
 
 async function calibrate(step){
   const r=await fetch('/api/calibrate?step='+step,{method:'POST',headers:hdrs()});
-  toast(await r.text()); if(r.ok)loadCfg();
+  toast(await r.text()); if(r.ok)loadCfg(true,false);
 }
 
 async function generatePair(peerIdx){
@@ -423,7 +425,7 @@ async function generatePair(peerIdx){
   const r=await fetch('/api/pair/generate',{method:'POST',headers:hdrs({'Content-Type':'application/x-www-form-urlencoded'}),body});
   const d=await r.json();
   if(!r.ok){toast(d.error||'Could not create invite');return;}
-  await loadCfg();
+  await loadCfg(true,true);
   const gb=document.getElementById('genBox'+peerIdx);
   const gt=document.getElementById('genTok'+peerIdx);
   gb.style.display='block'; gt.value=d.partner_token;
@@ -439,16 +441,21 @@ async function importPair(peerIdx){
   const d=await r.json();
   if(!r.ok){toast(d.error||'Invalid invite code');return;}
   toast('Friend paired!');
-  loadCfg();
+  loadCfg(true,true);
 }
 
 async function unpairPeer(peerIdx){
   const body=new URLSearchParams({peer:String(peerIdx)});
   const r=await fetch('/api/pair/unpair',{method:'POST',headers:hdrs({'Content-Type':'application/x-www-form-urlencoded'}),body});
-  toast(await r.text()); if(r.ok)loadCfg();
+  toast(await r.text()); if(r.ok)loadCfg(true,true);
 }
 
 async function saveConfig(reboot){
+  if(reboot && !ssid1.value.trim()){
+    toast('Enter your 2.4 GHz Wi-Fi name before connecting.');
+    ssid1.focus();
+    return;
+  }
   const p=new URLSearchParams({
     ssid1:ssid1.value, pass1:pass1.value, ssid2:ssid2.value, pass2:pass2.value,
     c0:c0.value, l0:savedLabel, m0:m0.value,

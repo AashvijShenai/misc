@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Real-device HTTP & Serial E2E verification harness for Pebble Setup Portal (v4.3.0).
+"""Real-device HTTP & Serial E2E verification harness for Pebble Setup Portal (v4.3.1).
 
 Run this on a laptop connected to the Pebble's SoftAP (`Pebble-XXXX`, `http://192.168.4.1`)
 and optionally wired over USB-C (`--port /dev/ttyACM0` or `COMx`) to monitor serial logs
 and assert zero panics/reboots while exercising:
   1. Captive-portal redirects (`/generate_204`, `/hotspot-detect.html`, `/favicon.ico`)
   2. Live Hall sensor telemetry (`/api/live`)
-  3. Config read (`GET /api/config`: asserts `fw == 4.3.0`, `8` peer slots, and 7-event `qmap`)
+  3. Config read (`GET /api/config`: asserts `fw == 4.3.1`, `8` peer slots with `room_hex`, and 7-event `qmap`)
   4. Live hardware previews (`POST /api/preview` for ambient styles & 12 quirks + Night Dim, plus 400 checks)
   5. Timezone, Night Mode (quiet hours), 8-peer nicknames/colors, event quirk mapping, and routing mask persistence
   6. Portal Security: WPA2 password `<8` chars rejected (`400`), Setup PIN lock (`403` without
@@ -172,8 +172,13 @@ def main() -> int:
         # 3. Config Snapshot
         st, _, cfg_body = http_req(args.host, "/api/config")
         orig_cfg = json.loads(cfg_body)
-        check(st == 200 and orig_cfg.get("fw") == "4.3.0", f"GET /api/config fw == 4.3.0 (got {orig_cfg.get('fw')})")
+        check(st == 200 and orig_cfg.get("fw") == "4.3.1", f"GET /api/config fw == 4.3.1 (got {orig_cfg.get('fw')})")
         check(len(orig_cfg.get("peers", [])) == 8, f"GET /api/config exposes all 8 peer slots")
+        check(all("room_hex" in p for p in orig_cfg.get("peers", [])),
+              "GET /api/config includes room_hex on every peer slot")
+        check(all((not p["enabled"]) or (len(p["room_hex"]) == 32 and p["room_hex"] == p["room_hex"].lower())
+                  for p in orig_cfg.get("peers", [])),
+              "Paired peer slots expose valid 32-char lowercase room_hex")
         check(len(orig_cfg.get("qmap", [])) == 7, f"GET /api/config exposes 7-event quirk map")
 
         # 4. Live Hardware Previews (Effects & Quirks + invalid ID guards)

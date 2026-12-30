@@ -23,6 +23,8 @@ namespace marble_tray {
 namespace {
 static constexpr uint32_t WIFI_RETRY_MS         = 12000;
 static constexpr uint32_t NAT_PING_INTERVAL_MS  = 45000;
+static constexpr uint32_t PONG_TIMEOUT_MS       = 110000; // > 2 missed 45s pings => force reconnect
+static constexpr uint32_t HANDSHAKE_TIMEOUT_MS  = 14000;
 static constexpr uint32_t STATE_REFRESH_MS      = 60000;
 static constexpr uint32_t HTTP_FALLBACK_POLL_MS = 12000;
 static constexpr uint32_t OFFLINE_NOTICE_AFTER  = 90000;
@@ -138,6 +140,7 @@ void CloudSyncClient::pauseSocketsForOta() {
     for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
         if (!pool_[m].in_use) continue;
 #if defined(ARDUINO)
+        g_mux_ws[m].setReconnectInterval(600000);
         g_mux_ws[m].disconnect();
 #endif
         pool_[m].connected = false;
@@ -337,9 +340,9 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
     );
 
     WebSocketsClient& ws = g_mux_ws[mux_idx];
+    ws.setReconnectInterval(600000);
     ws.disconnect();
     ws.setExtraHeaders(headers);
-    ws.setReconnectInterval(600000);
 
     ws.onEvent([mux_idx](WStype_t type, uint8_t* payload, size_t length) {
         if (!g_sync_instance) return;
@@ -348,13 +351,18 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
 
         switch (type) {
             case WStype_CONNECTED:
+                g_mux_ws[mux_idx].setReconnectInterval(600000);
                 slot.connected              = true;
                 slot.connecting             = false;
                 slot.extra_rooms_subscribed = false;
                 slot.backoff_ms             = 2000;
                 slot.fail_streak            = 0;
                 slot.last_ping_ms           = t_ms;
+                slot.last_rx_ms             = t_ms;
                 g_sync_instance->last_cloud_ok_ms_ = t_ms;
+                Serial.printf("[Sync] Mux[%u] connected (%s) heap=%u\n",
+                              static_cast<unsigned>(mux_idx), slot.worker_host,
+                              static_cast<unsigned>(ESP.getFreeHeap()));
                 if (!g_sync_instance->cloud_verified_since_boot_) {
                     g_sync_instance->connect_bloom_pending_ = true;
                 }
@@ -368,22 +376,37 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
                 break;
 
             case WStype_DISCONNECTED:
+                g_mux_ws[mux_idx].setReconnectInterval(600000);
                 slot.connected              = false;
                 slot.connecting             = false;
                 slot.extra_rooms_subscribed = false;
                 if (slot.fail_streak < 10) slot.fail_streak++;
+                Serial.printf("[Sync] Mux[%u] disconnected (%.*s) streak=%u heap=%u\n",
+                              static_cast<unsigned>(mux_idx),
+                              static_cast<int>(payload ? length : 0),
+                              payload ? reinterpret_cast<const char*>(payload) : "",
+                              static_cast<unsigned>(slot.fail_streak),
+                              static_cast<unsigned>(ESP.getFreeHeap()));
                 break;
 
             case WStype_BIN: {
+                slot.last_rx_ms = t_ms;
                 uint8_t loc_ph = static_cast<uint8_t>(((t_ms % 4285u) * 256u) / 4285u);
                 g_sync_instance->ingestMuxBinaryFrame(payload, length, t_ms, loc_ph);
                 break;
             }
 
             case WStype_TEXT:
+                slot.last_rx_ms = t_ms;
                 if (length == 4 && memcmp(payload, "pong", 4) == 0) {
                     g_sync_instance->last_cloud_ok_ms_ = t_ms;
                 }
+                break;
+
+            case WStype_PING:
+            case WStype_PONG:
+                slot.last_rx_ms = t_ms;
+                g_sync_instance->last_cloud_ok_ms_ = t_ms;
                 break;
 
             default:
@@ -391,9 +414,24 @@ void CloudSyncClient::openMuxSocket(uint8_t mux_idx, uint32_t now_ms, uint32_t n
         }
     });
 
-    ws.beginSslWithCA(ms.worker_host, 443, "/v2/mux", CLOUDFLARE_CA_BUNDLE_PEM, "");
+    Serial.printf("[Sync] Mux[%u] connecting wss://%s/v2/mux (room=%.8s.. role=%c rssi=%d heap=%u)\n",
+                  static_cast<unsigned>(mux_idx), ms.worker_host, pr0.room_hex, prof0.role,
+                  static_cast<int>(WiFi.RSSI()), static_cast<unsigned>(ESP.getFreeHeap()));
+
+    // WebSocketsClient::begin() resets _lastConnectionFail = 0 and loop() gates on
+    // `(millis() - _lastConnectionFail) < _reconnectInterval`. Use 0ms for this single
+    // connect attempt, execute loop() immediately, then restore 600s so the library
+    // never auto-reconnects with a stale HMAC timestamp while our backoff owns retries.
     ms.connecting = true;
-    ms.last_attempt_ms = now_ms;
+    ms.connected = false;
+    ms.extra_rooms_subscribed = false;
+    ws.setReconnectInterval(0);
+    ws.beginSslWithCA(ms.worker_host, 443, "/v2/mux", CLOUDFLARE_CA_BUNDLE_PEM, "");
+    ws.loop();
+    ws.setReconnectInterval(600000);
+
+    uint32_t post_ms = millis();
+    ms.last_attempt_ms = (post_ms == 0u) ? 1u : post_ms;
     if (ms.backoff_ms < 30000) ms.backoff_ms *= 2;
 #else
     (void)mux_idx; (void)now_ms; (void)now_utc;
@@ -563,7 +601,9 @@ void CloudSyncClient::loop(
     for (uint8_t m = 0; m < MAX_POOLED_MUX_SOCKETS; ++m) {
         if (!pool_[m].in_use) continue;
         g_mux_ws[m].loop();
-        if (pool_[m].connecting && (now_ms - pool_[m].last_attempt_ms) < 14000) {
+        uint32_t t_now = millis();
+        if (pool_[m].connecting &&
+            static_cast<int32_t>(t_now - pool_[m].last_attempt_ms) < static_cast<int32_t>(HANDSHAKE_TIMEOUT_MS)) {
             any_handshake_busy = true;
         }
     }
@@ -572,12 +612,18 @@ void CloudSyncClient::loop(
         MuxSocketSlot& ms = pool_[m];
         if (!ms.in_use) continue;
 
+        uint32_t t_now = millis();
         if (!ms.connected) {
-            bool stuck = ms.connecting && ((now_ms - ms.last_attempt_ms) >= 14000);
+            bool stuck = ms.connecting &&
+                         static_cast<int32_t>(t_now - ms.last_attempt_ms) >= static_cast<int32_t>(HANDSHAKE_TIMEOUT_MS);
             bool ready = !ms.connecting && !any_handshake_busy &&
-                         (ms.last_attempt_ms == 0 || (now_ms - ms.last_attempt_ms) >= ms.backoff_ms);
+                         (ms.last_attempt_ms == 0 ||
+                          static_cast<int32_t>(t_now - ms.last_attempt_ms) >= static_cast<int32_t>(ms.backoff_ms));
+            if (stuck && ms.fail_streak < 10) {
+                ms.fail_streak++;
+            }
             if (ready || stuck) {
-                openMuxSocket(m, now_ms, now_utc);
+                openMuxSocket(m, t_now, now_utc);
                 any_handshake_busy = true;
             }
             continue;
@@ -587,9 +633,22 @@ void CloudSyncClient::loop(
             sendMuxSubscriptions(m, now_utc);
         }
 
-        if (static_cast<int32_t>(now_ms - ms.last_ping_ms) >= static_cast<int32_t>(NAT_PING_INTERVAL_MS)) {
+        // Half-open TCP / silent isolate eviction watchdog: reconnect if no pong or frame for >110s
+        if (static_cast<int32_t>(t_now - ms.last_rx_ms) >= static_cast<int32_t>(PONG_TIMEOUT_MS)) {
+            Serial.printf("[Sync] Mux[%u] silent >%us (missed pongs) -> reconnecting\n",
+                          static_cast<unsigned>(m), static_cast<unsigned>(PONG_TIMEOUT_MS / 1000u));
+            g_mux_ws[m].setReconnectInterval(600000);
+            g_mux_ws[m].disconnect();
+            ms.connected = false;
+            ms.connecting = false;
+            ms.extra_rooms_subscribed = false;
+            ms.last_attempt_ms = (t_now == 0u) ? 1u : t_now;
+            continue;
+        }
+
+        if (static_cast<int32_t>(t_now - ms.last_ping_ms) >= static_cast<int32_t>(NAT_PING_INTERVAL_MS)) {
             g_mux_ws[m].sendTXT("ping");
-            ms.last_ping_ms = now_ms;
+            ms.last_ping_ms = t_now;
         }
     }
 

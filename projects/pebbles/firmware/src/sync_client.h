@@ -74,6 +74,7 @@ private:
         uint32_t backoff_ms             = 2000;
         uint8_t  fail_streak            = 0;
         uint32_t last_ping_ms           = 0;
+        uint32_t last_rx_ms             = 0;
     };
 
     static uint8_t encodeWireMask(uint8_t eff_mask, uint8_t ping_seq, bool is_hug = false) {

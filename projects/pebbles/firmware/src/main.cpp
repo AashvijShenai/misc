@@ -74,9 +74,19 @@ void setup() {
         delay(5);
     }
 
-    bool boot_btn = (digitalRead(marble_tray::PIN_BOOT_BUTTON) == LOW);
-    bool unprov   = g_store.isUnprovisioned(g_cfg);
-    g_boot_gesture.begin(millis(), unprov, boot_btn);
+    bool skip_boot_g = g_store.consumeSkipBootGestureOnce();
+    bool boot_btn    = (digitalRead(marble_tray::PIN_BOOT_BUTTON) == LOW);
+    bool unprov      = g_store.isUnprovisioned(g_cfg);
+    if (skip_boot_g && !unprov && !boot_btn) {
+        Serial.printf("[Pebble v%s] Setup saved -> Starting Pebble Sync directly\n", FW_VERSION);
+        g_prev_sync_mask = g_sensors.slotMask();
+        g_ping_gesture.reset(g_prev_sync_mask);
+        g_sync.begin(g_cfg, g_store);
+        g_ota.begin(millis());
+        g_mode = RunMode::DAILY_SYNC;
+    } else {
+        g_boot_gesture.begin(millis(), unprov, boot_btn);
+    }
 }
 
 void loop() {

@@ -6,7 +6,7 @@
 
 namespace marble_tray {
 
-static constexpr const char* FW_VERSION          = "4.3.0";
+static constexpr const char* FW_VERSION          = "4.3.1";
 static constexpr const char* DEFAULT_RELAY_HOST  = "pebble.sparksnstrokes.com";
 
 static constexpr uint8_t  NUM_SLOTS              = 1;   // v4.2 Solo Pebble: 1 weighted Ø 22 mm stone
