@@ -67,10 +67,11 @@ Y_REST = 30.00                     # Quiet rear sunken resting dimple (dead-cent
 
 # Weighted Golden Snitch Shell & Steel Core Reference (shared with build_snitch_blender.py!)
 STEEL_BALL_R = 11.1125             # Solid 7/8" (Dia 22.225 mm) chrome steel ball (44-45 g)
-SNITCH_SHELL_BOT_THICK = 0.00      # Captive Dia 14.5 mm south-pole window -> steel ball sits directly on diffuser floor (+339 mV!)
-SNITCH_ORB_BASE_R = 12.60          # Smooth lower gold seat radius above bottom window
+SNITCH_SHELL_BOT_THICK = 0.48      # Closed 4-layer (0.48 mm @ 0.12 mm) solid gold south pole -> +259 mV Hall swing (4.3x gate!)
+SNITCH_ORB_POLE_R = 12.03          # CAVITY_R (11.55) + 0.48 mm exact closed south-pole outer radius
+SNITCH_ORB_BASE_R = 12.60          # Smooth lower gold seat radius above n.z = -0.46
 SNITCH_EQUATOR_R = 13.55           # Dia 27.1 mm outer fluted Snitch orb equator
-SNITCH_BOT_CUT_Z = -9.00           # Bottom window cut plane relative to ball center (Dia 14.5 mm opening, 100% captive)
+DIFF_CUP_REF_Z = 23.0625           # Fixed v1.3 diffuser bowl reference Z (keeps Plate 2 halo_cup_diffuser.stl byte-identical!)
 CUP_FLOOR_THICK = 0.80             # 4 solid layers above SS49E (0.15 mm air gap below floor)
 CUP_SEAT_R = 12.25                 # Existing top_deck rear resting dimple radius (kept unchanged for Plate 1 compatibility!)
 
@@ -86,12 +87,12 @@ HALL_OFFSET_Y = 0.15               # SS49E centered at Y_ACTIVE + 0.15 mm
 HALL_BOT_Z = 9.40                  # SS49E body spans Z = 9.40..11.00 mm (die center Z = 10.15 mm)
 TOWER_TOP_Z = 11.00
 
-# Diffuser & Active Cup Vertical Anchor (steel ball rests directly on Z = 11.95 mm diffuser floor!)
+# Diffuser & Active Cup Vertical Anchor (closed 0.48 mm solid gold south pole sits on Z = 11.95 mm diffuser floor!)
 CUP_FLOOR_BOT_Z = 11.15            # 0.15 mm clearance above SS49E / tower top
 CUP_FLOOR_TOP_Z = CUP_FLOOR_BOT_Z + CUP_FLOOR_THICK  # 11.95 mm
-SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z                # 11.95 mm direct contact
-STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 23.0625 mm
-CUP_CENTER_ACTIVE_Z = STEEL_BALL_ACTIVE_Z            # 23.0625 mm
+SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z                # 11.95 mm direct contact of closed south pole
+STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 23.5425 mm (+259.0 mV!)
+CUP_CENTER_ACTIVE_Z = CUP_FLOOR_TOP_Z + SNITCH_ORB_POLE_R  # 23.98 mm (orb center when south pole sits on Z = 11.95 mm)
 
 # Resting Dimple Depth (3.60 mm below Z = 18.00 mm -> rim radius = 8.70 mm)
 REST_DEPTH = 3.60
@@ -264,7 +265,7 @@ def build_halo_cup_diffuser(print_orientation=False):
 
     # Upper inner bowl follows R = 12.60 -> 13.55 mm gold shell (plus ridge margin) with >= 0.38 mm radial clearance
     def inner_r_at(zi):
-        dz = zi - STEEL_BALL_ACTIVE_Z
+        dz = zi - DIFF_CUP_REF_Z
         nz = dz / SNITCH_ORB_BASE_R
         rs = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
         rg = math.sqrt(max(0.0, rs * rs - dz * dz))
@@ -419,7 +420,7 @@ def verify_hall_magnetostatics():
     dv_r = db_r * 1.45
     print(f"  [Hall Physics] Idle Bias B_z = {b_bias:+.1f} G | Active dB_z = {db:+.1f} G (dV = {dv:+.1f} mV, gate >= 60 mV) | Resting dB_z = {db_r:+.2f} G (dV = {dv_r:+.2f} mV)")
     assert abs(b_bias) < 550.0 and abs(b_bias + db) < 620.0, "SS49E saturation!"
-    assert abs(dv) >= 300.0, f"Hall swing too weak: {dv:.1f} mV"
+    assert abs(dv) >= 240.0, f"Hall swing too weak: {dv:.1f} mV"
     assert abs(dv_r) < 10.0, f"Resting crosstalk too high: {dv_r:.2f} mV"
 
 
@@ -479,20 +480,26 @@ def main():
     # Full bulky 470 uF 25V electrolytic cap (Dia 10.0 x 17.0 mm laid flat) + thick 6-wire bundle clearance probe (6.0 x 6.0 mm)
     cap_470 = Part.makeCylinder(5.00, 17.00, App.Vector(-28.0, -10.25, 7.25), App.Vector(0, 1, 0))
     wire_bundle_probe = Part.makeBox(6.00, (y_pcb_rear - 22.52 - 0.30) - (Y_ACTIVE + 4.00), 6.00, App.Vector(-3.00, Y_ACTIVE + 4.00, 2.40))
-    # Composite Snitch lower-seat probes: exposed Dia 22.225 mm ball + trimmed gold shell above z_cut = -9.00 mm
-    zc_act_probe = STEEL_BALL_ACTIVE_Z + 0.05
-    ball_act = Part.makeSphere(STEEL_BALL_R, App.Vector(0.0, Y_ACTIVE, zc_act_probe))
-    shell_act = Part.makeSphere(SNITCH_ORB_BASE_R, App.Vector(0.0, Y_ACTIVE, zc_act_probe)).common(
-        Part.makeBox(40.0, 40.0, 10.0, App.Vector(-20.0, Y_ACTIVE - 20.0, zc_act_probe + SNITCH_BOT_CUT_Z))
-    )
-    snitch_active_core = ball_act.fuse(shell_act)
+    # Revolved exact closed lower-hemisphere Snitch probes (ORB_POLE_R = 12.03 -> ORB_BASE_R = 12.60 -> ORB_EQ_R = 13.55)
+    def make_closed_snitch_probe(yc, zc):
+        ppts = [App.Vector(0.0, 0.0, zc - SNITCH_ORB_POLE_R)]
+        for i in range(1, 37):
+            ang = -0.5 * math.pi + (0.5 * math.pi) * (i / 36.0)
+            nz = math.sin(ang)
+            nr = math.cos(ang)
+            if nz < -0.46:
+                r = SNITCH_ORB_POLE_R + (SNITCH_ORB_BASE_R - SNITCH_ORB_POLE_R) * _smoothstep(-0.98, -0.46, nz)
+            else:
+                r = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
+            ppts.append(App.Vector(r * nr, 0.0, zc + r * nz))
+        ppts.append(App.Vector(0.0, 0.0, zc))
+        ppts.append(ppts[0])
+        s = Part.Face(Part.makePolygon(ppts)).revolve(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 360.0)
+        s.translate(App.Vector(0.0, yc, 0.0))
+        return s
 
-    zc_rest_probe = DECK_TOP_Z - SNITCH_BOT_CUT_Z + 0.10  # Gold bottom rim (r=8.82 > 8.67) rests flush on Z=18.00 dimple lip
-    ball_rest = Part.makeSphere(STEEL_BALL_R, App.Vector(0.0, Y_REST, zc_rest_probe))
-    shell_rest = Part.makeSphere(SNITCH_ORB_BASE_R, App.Vector(0.0, Y_REST, zc_rest_probe)).common(
-        Part.makeBox(40.0, 40.0, 10.0, App.Vector(-20.0, Y_REST - 20.0, zc_rest_probe + SNITCH_BOT_CUT_Z))
-    )
-    snitch_rest_core = ball_rest.fuse(shell_rest)
+    snitch_active_core = make_closed_snitch_probe(Y_ACTIVE, CUP_CENTER_ACTIVE_Z + 0.05)
+    snitch_rest_core = make_closed_snitch_probe(Y_REST, 26.85)
 
     pairs = [
         ("top_deck", deck_asm, "base_plinth", plinth),

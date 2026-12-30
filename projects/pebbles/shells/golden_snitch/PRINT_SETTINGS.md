@@ -1,4 +1,4 @@
-# Bambu Lab A1 Print Settings — Golden Snitch Pebble (`v1.3`)
+# Bambu Lab A1 Print Settings — Golden Snitch Pebble (`v1.4`)
 
 Target printer: **Bambu Lab A1** (`0.40 mm` nozzle, `0.42 mm` line width, Textured PEI plate, no AMS required).
 Project file: [`golden_snitch_a1_plates.3mf`](file:///usr/local/google/home/aashvij/playground/3d/projects/pebbles/shells/golden_snitch/golden_snitch_a1_plates.3mf).
@@ -13,7 +13,7 @@ Project file: [`golden_snitch_a1_plates.3mf`](file:///usr/local/google/home/aash
 | **1** | `Base_Plinth` *(flat on `Z = 0`)* | Matte Dark Walnut / Charcoal PLA | `0.20 mm` | `3` / Arachne | `10%` Gyroid | `150 mm/s` | **Supports: OFF**, Brim: None |
 | **2** | `Halo_Cup_Diffuser` *(already inverted on `Z = 0`, widened cup for `Ø 22.225 mm` ball)* | Natural / Translucent White PLA | `0.20 mm` | `2` / Arachne | **`100%` Rectilinear** | `120 mm/s` | **Supports: OFF**, Brim: None |
 | **3** | `Snitch_Top_Half` *(equator flat on `Z = 0`)* | Silk Gold PLA | **`0.12 mm`** | `2` / Arachne | `10%` Gyroid | **`60 mm/s`** | **Supports: OFF**, Brim: None |
-| **3** | `Snitch_Bottom_Half` *(equator flat on `Z = 0`, captive `Ø 14.5 mm` bottom window)* | Silk Gold PLA | **`0.12 mm`** | `2` / Arachne | `10%` Gyroid | **`60 mm/s`** | **Supports: OFF**, Brim: None |
+| **3** | `Snitch_Bottom_Half` *(equator flat on `Z = 0`, closed `0.48 mm` 4-layer south pole)* | Silk Gold PLA | **`0.12 mm`** | `2` / Arachne | `10%` Gyroid | **`60 mm/s`** | **Supports: OFF**, Brim: None |
 | **3** | `Snitch_Align_Ring` | Silk Gold PLA | **`0.12 mm`** | `2` / Arachne | `100%` | **`60 mm/s`** | **Supports: OFF**, Brim: None |
 | **3** | `Wing_Right_SWave` *(spine-down along Y-axis, `29.7 mm` tall)* | Silk Gold PLA | **`0.12 mm`** | **`3`** / Arachne | **`100%` Rectilinear** | **`60 mm/s`** | **Normal (auto) — `Snug`**, **On build plate only**, Threshold `35°`, Top Z distance **`0.16 mm`**, Interface layers `2` (concentric, spacing `0.15 mm`), **Outer brim `8 mm`** |
 | **3** | `Wing_Left_SWave` *(spine-down along Y-axis, `29.7 mm` tall)* | Silk Gold PLA | **`0.12 mm`** | **`3`** / Arachne | **`100%` Rectilinear** | **`60 mm/s`** | Same as `Wing_Right_SWave` |

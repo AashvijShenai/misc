@@ -319,10 +319,10 @@ print("BLENDER_PREVIEWS_DONE")
     bg = Image.new("RGBA", raw.size, (245, 244, 240, 255)); bg.paste(raw, (0, 0), raw)
     exp = bg.convert("RGB"); ed = ImageDraw.Draw(exp)
     ed.text((44, 30), "Golden Snitch Pebble — Exploded Assembly (Soldered-Only Edition)", font=lf(32), fill=(24, 26, 28))
-    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +339.0 mV Hall Swing  |  Option A Spine-Down Wings", font=lr(18), fill=(80, 86, 92))
+    ed.text((44, 72), "94.2 × 94.2 × 18.0 mm Slim Octagon  |  0.000000 mm³ Collision  |  +259.0 mV Hall Swing  |  Option A Spine-Down Wings", font=lr(18), fill=(80, 86, 92))
     callouts = [
         (anc["snitch"], 150, "1. Fluted Golden Snitch Top Half + Option A Wings", "Silk Gold PLA (0.12 mm, 60 mm/s, 100% solid). Flat-faced 3.4×2.4 mm keyed sockets + 25-flute smooth spine-down wings."),
-        (anc["ball"],   335, "2. Solid 7/8\" (Ø 22.225 mm) Steel Core + Align Ring", "45 g ball sits inside a captive Ø 14.5 mm bottom window right on the diffuser floor for +339 mV Hall detection."),
+        (anc["ball"],   335, "2. Solid 7/8\" (Ø 22.225 mm) Steel Core + Align Ring", "45 g ball fully enclosed inside closed 0.48 mm (4-layer) gold bottom for +259 mV Hall detection (4.3× gate)."),
         (anc["deck"],   520, "3. Slim Clean Octagon Top Deck (top_deck.stl)", "Prints Top-Face-Down on Textured PEI (0 supports). Front-center 26×0.5 mm Maker's Mark, rear dimple & 11.4 mm wire notch."),
         (anc["diff"],   705, "4. Retained 1-Piece Frosted Halo+Cup Diffuser", "Natural White PLA (0.40 mm 2-layer halo + widened cup, 0.80 mm floor). Inserts from underneath top_deck."),
         (anc["elec"],   890, "5. Direct-Soldered Electronics (Zero Breadboard)", "8-Bit WS2812B ring + SS49E + Ø6×3 magnet, rear ESP32-C3 SuperMini, left 470 µF 25V (Ø10×17 mm) cap, right 330 Ω."),

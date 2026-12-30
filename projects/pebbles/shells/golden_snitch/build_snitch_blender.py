@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Blender 5.0.1 parametric sculptural generator & watertight manifold auditor for
-`projects/pebbles/shells/golden_snitch/` — Weighted Golden Snitch Orb + Option A Spine-Down S-Wave Wings (v1.3).
+`projects/pebbles/shells/golden_snitch/` — Weighted Golden Snitch Orb + Option A Spine-Down S-Wave Wings (v1.4).
 
 Generates 5 strictly 2-manifold (0 non-manifold edges), print-ready Silk Gold PLA STLs:
   1. `snitch_bottom_half.stl` — Sized for 7/8" (Dia 22.225 mm) chrome steel ball (CAVITY_R = 11.55 mm),
-     with a captive Dia 14.5 mm south-pole contact window (z_cut = -9.00 mm, 51.2 deg max inner overhang,
-     zero unsupported bottom-dome sag) so the steel ball rests directly on the 0.80 mm diffuser floor
-     (+339 mV Hall swing, 5.7x gate!). Prints flat on equator (Z = 0), Supports = OFF.
+     completely closed with a thin 0.48 mm (4 layers @ 0.12 mm) solid gold south pole (ORB_POLE_R = 12.03 mm)
+     so the steel ball is 100% enclosed while still delivering +259.0 mV Hall swing (4.3x gate, +213 mV even
+     with 0.35 mm dome sag). Prints flat on equator (Z = 0), Supports = OFF.
   2. `snitch_top_half.stl`    — Fluted upper hemisphere (ORB_EQ_R = 13.55 mm) with sag-proof ellipsoidal
      crown relief (Z = +12.15 mm), smooth circular cheek medallions, twin flat-faced machined hinge collar
      bosses (R = 3.55 mm, flat face at X = +2.35 mm), and beefed-up keyed rectangular wing sockets
@@ -41,9 +41,10 @@ from mathutils import Euler, Matrix, Vector
 STEEL_BALL_R = 11.1125             # Solid 7/8" (Dia 22.225 mm) chrome steel ball
 CAVITY_CLEARANCE = 0.4375          # Radial slip clearance for Silk PLA shrinkage/die-swell
 CAVITY_R = STEEL_BALL_R + CAVITY_CLEARANCE  # 11.55 mm (Dia 23.10 mm)
-TOP_CROWN_Z = 12.15                # Sag-proof ellipsoidal upper cavity apex (+1.04 mm above 11.1125 mm ball)
-BOT_WINDOW_Z = -9.00               # Captive Dia 14.5 mm bottom window (7.7 mm smaller than 22.225 mm ball)
-ORB_BASE_R = 12.60                 # Smooth lower gold seat radius (1.05 mm wall at bottom window)
+TOP_CROWN_Z = 12.15                # Sag-proof ellipsoidal upper cavity apex (+1.48 mm total axial headroom over 22.225 mm ball)
+SHELL_BOT_THICK = 0.48             # Closed 4-layer (0.48 mm @ 0.12 mm) solid gold south pole -> +259 mV Hall swing (4.3x gate!)
+ORB_POLE_R = CAVITY_R + SHELL_BOT_THICK  # 12.03 mm exact closed south-pole outer radius
+ORB_BASE_R = 12.60                 # Smooth lower gold seat radius above n.z = -0.46
 ORB_EQ_R = 13.55                   # Mid/upper fluted base radius (Dia 27.1 mm)
 
 # Sturdy 2-perimeter equatorial alignment ring (both halves print flat on Z = 0)
@@ -79,8 +80,8 @@ CUFF_X0 = 2.45                     # 0.10 mm glue gap outside COLLAR_FACE_X = +2
 DECK_TOP_Z = 18.00
 Y_ACTIVE = -1.50
 Y_REST = 30.00
-ORB_CENTER_ACTIVE_Z = 11.95 + STEEL_BALL_R  # 23.0625 mm (direct contact on diffuser floor!)
-ORB_CENTER_REST_Z = DECK_TOP_Z - BOT_WINDOW_Z  # 27.00 mm (gold bottom rim sits on Z = 18.00 dimple lip)
+ORB_CENTER_ACTIVE_Z = 11.95 + ORB_POLE_R  # 23.98 mm (closed 0.48 mm south pole sits directly on Z = 11.95 diffuser floor!)
+ORB_CENTER_REST_Z = 26.80          # Closed lower hemisphere seated in existing R = 12.25 mm rear resting dimple
 
 
 def reset_scene():
@@ -189,8 +190,8 @@ def audit_manifold(obj, label, min_bed_area=0.0):
 
 def snitch_outer_radius(n):
     """Movie-accurate fluted Golden Snitch outer radius for unit normal `n`.
-    Keeps a smooth lower cup-seating zone at R = ORB_BASE_R (12.60 mm) below n.z = -0.46,
-    flaring cleanly to ORB_EQ_R (13.55 mm) at the equator and upper hemisphere.
+    Tapers smoothly from ORB_POLE_R (12.03 mm -> exact 0.48 mm closed south-pole skin) up to
+    ORB_BASE_R (12.60 mm) at n.z = -0.46, then flares cleanly to ORB_EQ_R (13.55 mm) at the equator.
     """
     med_ang = math.radians(31.0)
     inner_ang = math.radians(15.0)
@@ -199,7 +200,10 @@ def snitch_outer_radius(n):
         math.acos(max(-1.0, min(1.0, n.dot(HINGE_DIRS[1])))),
     )
 
-    base_r = ORB_BASE_R + (ORB_EQ_R - ORB_BASE_R) * smoothstep(-0.46, 0.0, n.z)
+    if n.z < -0.46:
+        base_r = ORB_POLE_R + (ORB_BASE_R - ORB_POLE_R) * smoothstep(-0.98, -0.46, n.z)
+    else:
+        base_r = ORB_BASE_R + (ORB_EQ_R - ORB_BASE_R) * smoothstep(-0.46, 0.0, n.z)
     seat_fade = smoothstep(-0.48, -0.22, n.z)
 
     bezel = math.exp(-((ang_m - med_ang) / 0.036) ** 2) * 0.42
@@ -224,6 +228,8 @@ def snitch_outer_radius(n):
     # Keep equator band smooth so top/bottom glue seam aligns cleanly with full 0.88 mm outer wall
     eq_keep = 1.0 - 0.75 * math.exp(-(n.z / 0.045) ** 2)
     dr = (bezel + g_out + g_in + collar + ribs + lobe_b + mer_r + scroll) * eq_keep
+    if n.z < -0.46:
+        return base_r  # Keep lower closed south-pole skin 100% smooth and exact (>= 0.48 mm wall!)
     return max(base_r - 0.06, base_r + dr) if abs(n.z) < 0.08 else max(ORB_BASE_R - 0.08, base_r + dr)
 
 
@@ -328,18 +334,12 @@ def build_snitch_hemispheres():
     apply_bool(top_obj, cav_top, "DIFFERENCE")
     bpy.data.objects.remove(cav_top, do_unlink=True)
 
-    # Cut spherical lower cavity (r = 11.55) into bottom half
+    # Cut spherical lower cavity (r = 11.55) into bottom half (closed 0.48 mm solid gold south pole — zero hole!)
     bm_cb = bmesh.new()
     bmesh.ops.create_uvsphere(bm_cb, u_segments=96, v_segments=48, radius=CAVITY_R)
     cav_bot = make_obj("CavBot", bm_cb)
     apply_bool(bot_obj, cav_bot, "DIFFERENCE")
     bpy.data.objects.remove(cav_bot, do_unlink=True)
-
-    # Slice captive Dia 14.5 mm south-pole contact window at Z = BOT_WINDOW_Z (-9.00 mm)
-    bpy.ops.mesh.primitive_cube_add(size=70.0, location=(0, 0, BOT_WINDOW_Z - 35.0))
-    cut_win = bpy.context.active_object
-    apply_bool(bot_obj, cut_win, "DIFFERENCE")
-    bpy.data.objects.remove(cut_win, do_unlink=True)
 
     # Cut alignment ring recesses + 0.30 mm anti-elephant's-foot chamfer at Z = 0 on both halves
     # (and 0.45 mm 45-deg transition chamfer at Z = +/-RECESS_H so ball slides cleanly into CAVITY_R)
@@ -597,7 +597,7 @@ def main():
     out_dir = os.path.dirname(os.path.abspath(__file__))
     reset_scene()
 
-    print("1. Sculpting Golden Snitch Hemispheres (Dia 22.225 mm ball, captive bottom window, flat-faced sockets)...")
+    print("1. Sculpting Golden Snitch Hemispheres (Dia 22.225 mm ball, closed 0.48 mm bottom, flat-faced sockets)...")
     top_obj, bot_obj, align_ring = build_snitch_hemispheres()
 
     print("2. Sculpting Option A Double-Sided 25-Flute S-Wave Gold Wings...")
