@@ -110,7 +110,7 @@ PLATES = [
 
 def main() -> None:
     pack_bambu_3mf(
-        namespace_tag="pebbles.golden_snitch.v14",
+        namespace_tag="pebbles.golden_snitch.v15",
         title="Pebbles — Golden Snitch Edition (Slim Octagon + S-Wave Wings) — Bambu A1",
         subtitle="3 Plates (94.2 mm Octagon + Frosted Diffuser + Silk Gold Snitch) | Soldered-Only",
         filaments=FILAMENTS,

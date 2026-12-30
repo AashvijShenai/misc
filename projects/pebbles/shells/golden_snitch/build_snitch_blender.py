@@ -80,7 +80,7 @@ CUFF_X0 = 2.45                     # 0.10 mm glue gap outside COLLAR_FACE_X = +2
 DECK_TOP_Z = 18.00
 Y_ACTIVE = -1.50
 Y_REST = 30.00
-ORB_CENTER_ACTIVE_Z = 11.95 + ORB_POLE_R  # 23.98 mm (closed 0.48 mm south pole sits directly on Z = 11.95 diffuser floor!)
+ORB_CENTER_ACTIVE_Z = 12.05 + ORB_POLE_R  # 24.08 mm (v1.5 self-centering diffuser cradle seats Snitch 0.10 mm off Z = 11.95 floor)
 ORB_CENTER_REST_Z = 26.80          # Closed lower hemisphere seated in existing R = 12.25 mm rear resting dimple
 
 

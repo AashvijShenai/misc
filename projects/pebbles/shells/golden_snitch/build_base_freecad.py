@@ -71,7 +71,7 @@ SNITCH_SHELL_BOT_THICK = 0.48      # Closed 4-layer (0.48 mm @ 0.12 mm) solid go
 SNITCH_ORB_POLE_R = 12.03          # CAVITY_R (11.55) + 0.48 mm exact closed south-pole outer radius
 SNITCH_ORB_BASE_R = 12.60          # Smooth lower gold seat radius above n.z = -0.46
 SNITCH_EQUATOR_R = 13.55           # Dia 27.1 mm outer fluted Snitch orb equator
-DIFF_CUP_REF_Z = 23.0625           # Fixed v1.3 diffuser bowl reference Z (keeps Plate 2 halo_cup_diffuser.stl byte-identical!)
+SNITCH_POLE_RELIEF = 0.10          # Protective cushion under thin 0.48 mm south pole so Snitch seats on 360-deg cradle
 CUP_FLOOR_THICK = 0.80             # 4 solid layers above SS49E (0.15 mm air gap below floor)
 CUP_SEAT_R = 12.25                 # Existing top_deck rear resting dimple radius (kept unchanged for Plate 1 compatibility!)
 
@@ -87,12 +87,12 @@ HALL_OFFSET_Y = 0.15               # SS49E centered at Y_ACTIVE + 0.15 mm
 HALL_BOT_Z = 9.40                  # SS49E body spans Z = 9.40..11.00 mm (die center Z = 10.15 mm)
 TOWER_TOP_Z = 11.00
 
-# Diffuser & Active Cup Vertical Anchor (closed 0.48 mm solid gold south pole sits on Z = 11.95 mm diffuser floor!)
+# Diffuser & Active Cup Vertical Anchor (v1.5 self-centering cradle holds Snitch 0.10 mm off Z=11.95 floor -> +245 mV!)
 CUP_FLOOR_BOT_Z = 11.15            # 0.15 mm clearance above SS49E / tower top
 CUP_FLOOR_TOP_Z = CUP_FLOOR_BOT_Z + CUP_FLOOR_THICK  # 11.95 mm
-SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z                # 11.95 mm direct contact of closed south pole
-STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 23.5425 mm (+259.0 mV!)
-CUP_CENTER_ACTIVE_Z = CUP_FLOOR_TOP_Z + SNITCH_ORB_POLE_R  # 23.98 mm (orb center when south pole sits on Z = 11.95 mm)
+SNITCH_ACTIVE_BOT_Z = CUP_FLOOR_TOP_Z + SNITCH_POLE_RELIEF  # 12.05 mm nominal seated south-pole Z
+STEEL_BALL_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_SHELL_BOT_THICK + STEEL_BALL_R  # 23.6425 mm (+245 mV!)
+CUP_CENTER_ACTIVE_Z = SNITCH_ACTIVE_BOT_Z + SNITCH_ORB_POLE_R  # 24.08 mm nominal seated orb center
 
 # Resting Dimple Depth (3.60 mm below Z = 18.00 mm -> rim radius = 8.70 mm)
 REST_DEPTH = 3.60
@@ -103,7 +103,9 @@ DIFF_HALO_OUT_R = 16.20            # Visible glowing outer radius at Z = 18.00 m
 DIFF_FLANGE_OUT_R = 17.50          # Retained underside lip captured under top_deck (Z = 16.40..17.20 mm)
 DIFF_HALO_MEMBRANE_T = 0.40        # Exact 2 x 0.20 mm cross-ply glowing membrane (Z = 17.60..18.00 mm)
 DIFF_CUP_OUT_R = CUP_SEAT_R + 0.80 # 13.05 mm spherical bowl outer radius
-DIFF_CUP_WALL_T = 0.80
+DIFF_CUP_WALL_T = 1.00             # Sturdy 2-perimeter frosted bowl wall (clears R_in = 9.00 mm LED ring by >1.6 mm)
+DIFF_LEAD_CHAMFER = 0.40           # 45-deg top inner lead-in absorbs PEI elephant's foot & self-centers drop-in
+DIFF_CRADLE_Z0 = 15.40             # Bottom of 360-deg precision cradle band (transitions to 45-deg support-free cone)
 
 
 def make_octagon_wire(apothem, z):
@@ -247,40 +249,68 @@ def _smoothstep(e0, e1, x):
     return t * t * (3.0 - 2.0 * t)
 
 
+def _snitch_lower_r_at(zi, zc):
+    """Exact horizontal radius of the smooth closed v1.4 Snitch lower hemisphere at height `zi`."""
+    if zi <= zc - SNITCH_ORB_POLE_R:
+        return 0.0
+    # Bisect elevation angle ang in [-pi/2, 0] such that zc + r(ang)*sin(ang) == zi
+    lo, hi = -0.5 * math.pi, 0.0
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        nz = math.sin(mid)
+        if nz < -0.46:
+            r = SNITCH_ORB_POLE_R + (SNITCH_ORB_BASE_R - SNITCH_ORB_POLE_R) * _smoothstep(-0.98, -0.46, nz)
+        else:
+            r = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
+        if zc + r * nz < zi:
+            lo = mid
+        else:
+            hi = mid
+    ang = 0.5 * (lo + hi)
+    nz = math.sin(ang)
+    if nz < -0.46:
+        r = SNITCH_ORB_POLE_R + (SNITCH_ORB_BASE_R - SNITCH_ORB_POLE_R) * _smoothstep(-0.98, -0.46, nz)
+    else:
+        r = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
+    return r * math.cos(ang)
+
+
 def build_halo_cup_diffuser(print_orientation=False):
-    """Builds the 1-piece frosted White PLA snap-in glowing halo + widened support-free Active Cup.
+    """Builds the v1.5 1-piece frosted White PLA snap-in glowing halo + self-centering snug cradle.
     Keeps the exact same outer flange (R = 16.20 / 17.50 mm) for Plate 1 `top_deck` compatibility,
-    while widening the inner bowl so the Dia 22.225 mm steel ball drops through the Snitch's captive
-    Dia 14.5 mm bottom window straight onto the Z = 11.95 mm floor (+339 mV Hall swing!).
+    while hugging the closed v1.4 Snitch snugly across a 360-deg tapered band (Z = 15.40..17.60 mm)
+    with a 0.40 mm x 45-deg PEI anti-elephant's-foot lead-in chamfer and 0.20 mm south-pole relief.
     """
+    z_cradle_top = DECK_TOP_Z - DIFF_LEAD_CHAMFER   # 17.60 mm
+    z_cradle_bot = DIFF_CRADLE_Z0                   # 15.40 mm
+
+    def cradle_in_r(zi):
+        t = max(0.0, min(1.0, (zi - z_cradle_bot) / (z_cradle_top - z_cradle_bot)))
+        # 0.05 mm slip margin at Z = 15.40 tapering to exact 0.00 mm self-centering contact at Z = 17.60 mm
+        return _snitch_lower_r_at(zi, CUP_CENTER_ACTIVE_Z) + 0.05 * (1.0 - t)
+
+    r_cradle_bot = cradle_in_r(z_cradle_bot)        # ~8.70 mm
+    r_cradle_top = cradle_in_r(z_cradle_top)        # ~10.71 mm
+    r_rim_in = r_cradle_top + DIFF_LEAD_CHAMFER     # ~11.11 mm (45-deg lead-in at Z = 18.00 mm)
+    # Exact 45.0-deg self-supporting lower cone down to Z = 11.95 mm floor (Dia ~10.5 mm bridge, 0 supports!)
+    r_pole_flat = r_cradle_bot - (z_cradle_bot - CUP_FLOOR_TOP_Z)  # ~5.25 mm
+
     pts = []
-    r_pole_flat = 6.70
     pts.append(App.Vector(0.0, 0.0, CUP_FLOOR_TOP_Z))
     pts.append(App.Vector(r_pole_flat, 0.0, CUP_FLOOR_TOP_Z))
 
-    # Lower self-supporting conical transitions (47.5 deg -> 51.9 deg upside-down; clears R_in = 9.00 mm LED ring!)
-    z_led_step, r_led_step = 13.05, 7.90
-    z_arc_start = 14.10
-    pts.append(App.Vector(r_led_step, 0.0, z_led_step))
-
-    # Upper inner bowl follows R = 12.60 -> 13.55 mm gold shell (plus ridge margin) with >= 0.38 mm radial clearance
-    def inner_r_at(zi):
-        dz = zi - DIFF_CUP_REF_Z
-        nz = dz / SNITCH_ORB_BASE_R
-        rs = SNITCH_ORB_BASE_R + (SNITCH_EQUATOR_R - SNITCH_ORB_BASE_R) * _smoothstep(-0.46, 0.0, nz)
-        rg = math.sqrt(max(0.0, rs * rs - dz * dz))
-        return rg + 0.38
-
+    # 360-deg precision conforming cradle band (Z = 15.40..17.60 mm, max overhang <= 48 deg upside-down)
     n_arc = 18
-    z_rim = DECK_TOP_Z
     for i in range(n_arc + 1):
         t = i / float(n_arc)
-        zi = z_arc_start + (z_rim - z_arc_start) * t
-        pts.append(App.Vector(inner_r_at(zi), 0.0, zi))
+        zi = z_cradle_bot + (z_cradle_top - z_cradle_bot) * t
+        pts.append(App.Vector(cradle_in_r(zi), 0.0, zi))
 
-    # Flush glowing top halo face at Z = 18.00 mm (~4.24 mm visible ring width!)
+    # 0.40 mm x 45-deg lead-in chamfer up to flush glowing top halo face at Z = 18.00 mm (~5.09 mm visible width!)
+    pts.append(App.Vector(r_rim_in, 0.0, DECK_TOP_Z))
     pts.append(App.Vector(DIFF_HALO_OUT_R, 0.0, DECK_TOP_Z))
-    # Step down into retained underside flange (Z = 17.20 -> 16.40 mm)
+
+    # Exact unchanged retained underside flange (Z = 17.20 -> 16.40 mm) for Plate 1 top_deck compatibility
     pts.append(App.Vector(DIFF_HALO_OUT_R, 0.0, 17.20))
     pts.append(App.Vector(DIFF_FLANGE_OUT_R, 0.0, 17.20))
     pts.append(App.Vector(DIFF_FLANGE_OUT_R, 0.0, 16.40))
@@ -289,15 +319,15 @@ def build_halo_cup_diffuser(print_orientation=False):
     z_mem = DECK_TOP_Z - DIFF_HALO_MEMBRANE_T
     pts.append(App.Vector(DIFF_HALO_OUT_R - 0.84, 0.0, z_mem))
 
-    # Outer bowl wall (0.80 mm thick), keeping r_out <= 8.70 mm until strictly above Z = 13.15 mm LED ring top!
+    # Outer bowl wall (1.00 mm radial wall = sturdy 2 perimeters; strictly clears R_in = 9.00 mm LED ring!)
     for i in range(n_arc, -1, -1):
         t = i / float(n_arc)
-        zi = z_arc_start + (z_mem - z_arc_start) * t
-        pts.append(App.Vector(inner_r_at(zi) + DIFF_CUP_WALL_T, 0.0, zi))
+        zi = z_cradle_bot + (z_mem - z_cradle_bot) * t
+        pts.append(App.Vector(cradle_in_r(zi) + DIFF_CUP_WALL_T, 0.0, zi))
 
-    pts.append(App.Vector(r_led_step + DIFF_CUP_WALL_T, 0.0, z_led_step + 0.10))
-    pts.append(App.Vector(r_led_step + DIFF_CUP_WALL_T, 0.0, z_led_step - 0.15))
-    pts.append(App.Vector(r_pole_flat + DIFF_CUP_WALL_T, 0.0, CUP_FLOOR_BOT_Z))
+    # Parallel 45-deg outer cone down to Z = 11.15 mm floor bottom (r_out = ~6.25 mm -> 1.65 mm clear of LED ring ID!)
+    r_outer_bot = (r_cradle_bot + DIFF_CUP_WALL_T) - (z_cradle_bot - CUP_FLOOR_BOT_Z)
+    pts.append(App.Vector(r_outer_bot, 0.0, CUP_FLOOR_BOT_Z))
     pts.append(App.Vector(0.0, 0.0, CUP_FLOOR_BOT_Z))
     pts.append(pts[0])
 
