@@ -59,10 +59,19 @@ function mountAnimatedHeaderLogo() {
   const headerImg = document.querySelector(".site-header img.brand-mark");
   const brandLink = headerImg?.closest(".brand-link");
   if (!headerImg || !brandLink) return;
+  if (
+    typeof requestAnimationFrame !== "function" ||
+    typeof document.createElementNS !== "function" ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  ) {
+    return;
+  }
 
   headerLogoMounted = true;
-
-  const svg = svgEl("svg", {
+  let svg = null;
+  try {
+  svg = svgEl("svg", {
     class: "brand-mark",
     viewBox: "0 0 1000 440",
     "aria-hidden": "true"
@@ -123,7 +132,6 @@ function mountAnimatedHeaderLogo() {
 
   animGroup.append(stubL, stubR, armL, armR, plate1, plate2, peakDot, valleyDot, ringL, ringR);
   svg.append(animGroup, finalGroup);
-  headerImg.replaceWith(svg);
 
   let hasFinalPaths = false;
   loadStaticLogoPaths().then((paths) => {
@@ -138,8 +146,8 @@ function mountAnimatedHeaderLogo() {
     }
   });
 
-  const leftLen = armL.getTotalLength() || 495.7;
-  const rightLen = armR.getTotalLength() || 565.7;
+  const leftLen = (typeof armL.getTotalLength === "function" && armL.getTotalLength()) || 495.7;
+  const rightLen = (typeof armR.getTotalLength === "function" && armR.getTotalLength()) || 565.7;
   armL.setAttribute("stroke-dasharray", leftLen.toFixed(1));
   armR.setAttribute("stroke-dasharray", rightLen.toFixed(1));
 
@@ -268,23 +276,37 @@ function mountAnimatedHeaderLogo() {
     renderAt(0);
 
     function step(now) {
-      const elapsedSec = (now - start) / 1000;
-      renderAt(elapsedSec);
-      if (elapsedSec < 1.8) {
-        rafId = requestAnimationFrame(step);
-      } else {
+      try {
+        const elapsedSec = (now - start) / 1000;
+        renderAt(elapsedSec);
+        if (elapsedSec < 1.8) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          rafId = null;
+          isPlaying = false;
+          renderAt(1.8);
+        }
+      } catch {
         rafId = null;
         isPlaying = false;
-        renderAt(1.8);
+        if (svg && svg.isConnected) svg.replaceWith(headerImg);
       }
     }
 
     rafId = requestAnimationFrame(step);
   }
 
+  // Render initial frame before swapping out the static <img> so it can never blank out
+  renderAt(0);
+  headerImg.replaceWith(svg);
+
   // Play smoothly once right after paint, settle as crisp static logo, replay on hover
   requestAnimationFrame(() => play());
   brandLink.addEventListener("mouseenter", () => play());
+  } catch {
+    headerLogoMounted = false;
+    if (svg && svg.isConnected) svg.replaceWith(headerImg);
+  }
 }
 
 if (document.readyState === "loading") {

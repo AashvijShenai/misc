@@ -18,6 +18,9 @@
 /assets/maker_logo.svg
   Cache-Control: public, max-age=0, must-revalidate
 
+/assets/maker_logo_static.svg
+  Cache-Control: public, max-age=0, must-revalidate
+
 /css/*
   Cache-Control: public, max-age=0, must-revalidate
 
