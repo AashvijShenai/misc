@@ -491,6 +491,37 @@ export function hydrateSiteChrome(site) {
         </div>
       </div>
     `;
+    scheduleGujaji(footer);
+  }
+}
+
+function scheduleGujaji(footer) {
+  try {
+    if (!footer || (footer.dataset.gujajiScheduled === "1" && footer.querySelector(".gujaji-lane"))) {
+      return;
+    }
+    delete footer.dataset.gujajiMounted;
+    footer.dataset.gujajiScheduled = "1";
+    const load = (forceStatic = false) => {
+      import("/gujaji/gujaji.js")
+        .then((mod) => mod?.mountGujaji?.(footer, { forceStatic }))
+        .catch(() => {});
+    };
+    if (typeof IntersectionObserver !== "function") {
+      load(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        load(false);
+      },
+      { rootMargin: "200px 0px" }
+    );
+    io.observe(footer);
+  } catch {
+    // Keep footer untouched if mascot loading fails
   }
 }
 
